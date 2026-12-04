@@ -126,3 +126,36 @@ Deliberate divergences, both recorded rather than accidental:
 * The sister page links a release asset built by a tagging workflow. This repo publishes no releases, so the install prompt points at the branch archive and a test forbids a `releases/latest/download` URL. Adopting semver tags plus a release-zip workflow is a user decision, not something to invent here.
 
 Not mirrored: the browser extension, the Python RPA packs and recorder, the county coverage packs, and the release workflow — none of them are in this kit's scope, and the kit is deliberately zero-Python.
+
+### 10.1 Visual verification (headless browser, committed evidence)
+
+Until this round the page had only been proven structurally. It has now been rendered and looked at, and the defects that looking found are fixed. Evidence is committed:
+
+* `docs/evidence/landing-1280.png` — full page at 1280px
+* `docs/evidence/landing-375.png` — full page at 375px
+* `docs/evidence/focus-copy.png` — the copy button with the real `:focus-visible` ring, 2× scale
+
+Captured with the machine's own Chrome (`/usr/bin/google-chrome --headless=new`, throwing away profile in a temp directory). Also rendered at 768px and 641px during the work but not committed, because those two widths were only used to catch the column-collapse regression below.
+
+The editor's preview tab could not be photographed: while covered it never holds OS focus (`document.hasFocus() === false`), so Chromium never paints it and `:focus-visible` never activates there. That is why the captures came from a separate headless Chrome rather than the user's own browser profile.
+
+Defects the rendered page showed, all fixed:
+
+| Seen | Fix |
+| --- | --- |
+| Four feature cards laid out 3 + 1, the fourth alone under an empty column | `minmax(15rem, 1fr)` → `minmax(20rem, 1fr)`; four cards now form 2 × 2 |
+| Role table overflowed its container by 27px at 375px and was clipped by `overflow: hidden`; each cell crushed to 16 lines | Rows stack into labelled cards below 40rem, labels read from the header text |
+| `[AMC-order]` split after the hyphen, rendering as `[AMC-` / `order ]` | `code { white-space: nowrap }` |
+| Header nav links were 24px tall and footer links 17px | 44px minimum on the brand and nav links, `padding-block` on footer links |
+| Focus ring was `#9a4f0c` — 2.84:1 against the dark footer, under the 3:1 floor for focus indicators | `--focus: #c2650f`: 3.87 on paper, 3.59 on the wash, 4.40 on ink |
+
+Two regressions I introduced while fixing, and caught by rendering again:
+
+* `overflow-wrap: anywhere` let the table's first column collapse to ~60px at 768px, breaking “coordinator” across three lines. Replaced with `break-word` plus fixed 22/42/36 columns.
+* Those percentage widths, while at top level, outranked the stacked layout's `width: auto` and crushed every mobile cell to 22% of the card. Scoped to `min-width: 40.0625rem`; a test now fails if a column width appears outside a media query.
+
+Measured over the rendered DOM, not eyeballed — at 1280px and again at 375px after the fixes: 71 text nodes checked against their first opaque ancestor background, **zero below AA**; zero elements past the viewport; no page-level horizontal scroll; every control ≥ 24px in both axes; grid at exactly two tracks; mobile role cells 286px wide inside a 320px wrap. The only boxes reporting scroll overflow are the screen-reader-only table header and its row, which `overflow: hidden` clips and which do not paint (visible in the 375px capture).
+
+What these captures still cannot tell you: hover and active styling, the page under user text scaling or a different default font, how a screen reader announces the stacked table, and the printed page. The honesty claims (experimental v0.1, no portal playbook ships, no vendor named as supported, not legal advice, a window is not a date) were re-read against the captures and are unchanged.
+
+Why the suite still has no browser: it is dependency-free by design and CI has no guaranteed Chrome, so a browser test would either add a dependency or quietly skip. The nine new `landing page (rendered legibility)` checks assert only what source can prove — the declared colour pairs by WCAG arithmetic, the focus rule and its ring contrast on all three surfaces, declared hit areas, the grid's track count at the max width so four cards cannot orphan, `code` not wrapping, column-width scoping, the stacking breakpoint, and that every stacked label equals its column header. None of them claims a browser painted anything.

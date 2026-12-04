@@ -57,8 +57,12 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 - [x] `llms.txt`, `robots.txt`, `sitemap.xml` — AEO summary with the limits stated; robots excludes the shared-link picker; sitemap lists only indexable pages.
 - [x] `.github/workflows/pages.yml` — publishes only public assets; fails the build if the module, install prompt or author credit is missing. Verified by executing its `run` block verbatim into a temp dir (`RUN_BLOCK_OK`) and confirming both pages resolve `../vendor/maillayer.js` inside `_site/`.
 - [x] `.github/workflows/ci.yml` — runs `npm test` on `main` and on pull requests.
-- [x] Landing page layout checked at 1280px and 375px: no horizontal overflow, nothing off-screen, exactly one `h1`, six sections, six FAQs, copy handler fires (clipboard itself is denied in the preview context, which correctly falls back to the manual-copy message).
-  - Not reviewed: colours and spacing. A screenshot was unavailable because the Freebuff window was covered, so this is a metrics-and-DOM check, not a visual one.
+- [x] Landing page rendered and inspected — full-page captures at 1280px, 768px, 641px and 375px with the machine's own `google-chrome --headless=new`. Committed as `docs/evidence/landing-1280.png`, `docs/evidence/landing-375.png`, and `docs/evidence/focus-copy.png` (the focus ring at 2×).
+  - Fixed what looking found: the fourth feature card orphaned on its own row → 2 × 2; the role table clipping 27px and crushing cells to 16 lines at 375px → stacked labelled cards; `[AMC-order]` splitting at the hyphen → `code { white-space: nowrap }`; 24px nav and 17px footer link targets → 44px; the focus ring at 2.84:1 on the dark footer → `--focus: #c2650f` (3.87 paper / 3.59 wash / 4.40 ink).
+  - Two regressions I introduced and caught by rendering again: `overflow-wrap: anywhere` collapsed the table's first column at 768px, then unscoped percentage widths outranked the stacked `width: auto` at 375px.
+  - Measured in the rendered DOM, not eyeballed: 71 text nodes checked, none below AA; no element past the viewport; no horizontal page scroll; every control ≥ 24px; grid exactly two tracks; mobile role cells 286px in a 320px wrap.
+  - Still unseen: hover and active styling, the page under user text scaling, screen-reader output, the printed page.
+- [x] `npm test` green: **146 of 146 checks, exit 0** — 137 → 146 with the new `landing page (rendered legibility)` section.
 - [ ] GitHub Pages enabled — **requires the repo owner**: Settings → Pages → Source: GitHub Actions.
 - [x] Manual end-to-end scaffold into a temp root: 8 files + 5 directories created, second run kept all 8 (`created=8 kept=0`, then `kept=8`).
 - [x] Commit and push `main` to `origin` (`Spuds0588/AMC-Agent-Kit`).

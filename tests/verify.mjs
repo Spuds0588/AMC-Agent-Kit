@@ -69,6 +69,31 @@ function json(rel) {
   return JSON.parse(read(rel));
 }
 
+/* WCAG 2.x relative luminance and contrast ratio. Pure arithmetic over the
+ * palette in index.html: this checks the colours the page declares, not the
+ * pixels a browser painted. */
+function luminance(hex) {
+  const full = hex.replace('#', '').replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3');
+  const [r, g, b] = full.match(/../g).map((pair) => {
+    const v = parseInt(pair, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(fg, bg) {
+  const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function landingTokens() {
+  const block = read('index.html').match(/:root\s*\{([\s\S]*?)\}/);
+  if (!block) throw new Error('index.html lost its :root palette');
+  const tokens = {};
+  for (const m of block[1].matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{3,6})/g)) tokens[m[1]] = m[2];
+  return tokens;
+}
+
 /* ------------------------------------------------------------------ */
 section('manifest');
 
@@ -773,8 +798,15 @@ check('every npm script points at a file that exists', () => {
 });
 
 check('no dead artifact: every shipped helper, template and page is referenced', () => {
+  /* Directories (docs/evidence) and binaries are covered by their own checks;
+   * this one is about text artifacts nothing points at. */
   const shipped = ['templates', 'tools', 'portals', 'vendor', 'docs']
-    .flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).map((f) => `${dir}/${f}`));
+    .flatMap((dir) =>
+      fs
+        .readdirSync(path.join(ROOT, dir), { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => `${dir}/${entry.name}`)
+    );
   const corpus = [
     'AGENTS.md', 'SKILLS.md', 'TOOLS.md', 'README.md', 'package.json',
     'tools/init-workspace.mjs', 'tests/verify.mjs', 'docs/schedule.html', 'templates/operator-composer.html'
@@ -963,6 +995,144 @@ check('README points at the published site and every metadata file', () => {
     if (!readme.includes(needle)) throw new Error(`README repo map omits ${needle}`);
   }
   if (!readme.includes(SITE_URL)) throw new Error('README omits the canonical site URL');
+});
+
+/* ------------------------------------------------------------------ */
+section('landing page (rendered legibility)');
+
+check('every text pair clears WCAG AA on the surface it sits on', () => {
+  const t = landingTokens();
+  const missing = ['ink', 'ink-soft', 'muted', 'paper', 'wash', 'accent', 'accent-ink', 'ok', 'focus']
+    .filter((key) => !t[key]);
+  if (missing.length) throw new Error(`:root lost tokens the page styles rely on: ${missing.join(', ')}`);
+  const pairs = [
+    ['body copy', t.ink, t.paper],
+    ['lede and card text', t['ink-soft'], t.paper],
+    ['disclaimer on the hero wash', t['ink-soft'], t.wash],
+    ['table caption', t.muted, t.paper],
+    ['note, table head and stacked labels', t.muted, t.wash],
+    ['eyebrow', t.accent, t.wash],
+    ['links', t['accent-ink'], t.paper],
+    ['copy button label', t.paper, t.accent],
+    ['copy button on hover', t.paper, t['accent-ink']],
+    ['copy status', t.ok, t.wash],
+    ['footer text', '#cfdcd8', t.ink],
+    ['footer links', '#eaf3f0', t.ink]
+  ];
+  for (const [what, fg, bg] of pairs) {
+    const ratio = contrast(fg, bg);
+    if (ratio < 4.5) throw new Error(`${what}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1, below AA 4.5`);
+  }
+});
+
+check('the focus ring is declared and clears 3:1 on every surface', () => {
+  const css = read('index.html');
+  const rule = css.match(/:focus-visible\s*\{([^}]*)\}/);
+  if (!rule) throw new Error('no :focus-visible rule, so keyboard focus is invisible');
+  if (!/outline:\s*3px solid var\(--focus\)/.test(rule[1])) throw new Error('the focus outline drifted from 3px solid var(--focus)');
+  if (!/outline-offset:\s*[2-9]px/.test(rule[1])) throw new Error('the focus ring sits flush against the control');
+  const t = landingTokens();
+  for (const surface of ['paper', 'wash', 'ink']) {
+    const ratio = contrast(t.focus, t[surface]);
+    if (ratio < 3) throw new Error(`focus ring on ${surface} is ${ratio.toFixed(2)}:1, below the 3:1 floor`);
+  }
+});
+
+check('controls declare a hit area big enough to tap', () => {
+  const css = read('index.html');
+  const required = [
+    ['copy button', /\.copy\s*\{[^}]*min-height:\s*44px/],
+    ['header nav links', /\.site-head nav a\s*\{[^}]*min-height:\s*44px/],
+    ['brand link', /\.brand\s*\{[^}]*min-height:\s*44px/],
+    ['footer links', /footer a\s*\{[^}]*padding-block:\s*\.?[\d]+/]
+  ];
+  for (const [what, pattern] of required) {
+    if (!pattern.test(css)) throw new Error(`${what} lost its hit area`);
+  }
+});
+
+check('the four feature cards form whole rows, never three plus an orphan', () => {
+  const css = read('index.html');
+  const grid = css.match(/\.grid\s*\{([^}]*)\}/);
+  if (!grid) throw new Error('the feature grid is gone');
+  const min = grid[1].match(/minmax\(([\d.]+)rem/);
+  if (!min) throw new Error('the grid has no minmax minimum');
+  const wrap = css.match(/width:\s*min\((\d+)rem/);
+  if (!wrap) throw new Error('the page width token moved');
+  const gap = grid[1].match(/gap:\s*([\d.]+)rem/);
+  const gapRem = gap ? Number(gap[1]) : 0;
+  const tracks = Math.floor((Number(wrap[1]) + gapRem) / (Number(min[1]) + gapRem));
+  if (tracks < 1 || 4 % tracks !== 0) {
+    throw new Error(`minmax(${min[1]}rem) gives ${tracks} tracks at ${wrap[1]}rem for 4 cards, leaving an orphan row`);
+  }
+});
+
+check('inline code cannot split at a hyphen mid-sentence', () => {
+  if (!/code\s*\{[^}]*white-space:\s*nowrap/.test(read('index.html'))) {
+    throw new Error('[AMC-order] can break across lines again');
+  }
+});
+
+check('the role table keeps readable columns above the breakpoint only', () => {
+  const css = read('index.html');
+  if (!/\.roles-table\s*\{[^}]*table-layout:\s*fixed/.test(css)) {
+    throw new Error('the role table is back to auto layout, which collapses the first column');
+  }
+  const wide = css.match(/@media \(min-width: 40\.0625rem\)\s*\{([\s\S]*?)\n  \}/);
+  if (!wide) throw new Error('column widths are not scoped to the wide layout');
+  if (!/\.roles-table td:first-child\s*\{[^}]*width:\s*22%/.test(wide[1])) {
+    throw new Error('the first column lost its declared width');
+  }
+  /* Percentage widths at top level outrank `.roles-table td { width: auto }`
+   * in the stacked layout, crushing every mobile cell to 22% of the card. */
+  const unscoped = css.replace(/@media[^{]*\{[\s\S]*?\n  \}/g, '');
+  if (/\.roles-table td:first-child\s*\{[^}]*width:/.test(unscoped)) {
+    throw new Error('column widths escape their media query and crush the stacked layout');
+  }
+});
+
+check('the role table stacks below 40rem instead of clipping', () => {
+  const css = read('index.html');
+  const block = css.match(/@media \(max-width: 40rem\)\s*\{([\s\S]*?)\n  \}/);
+  if (!block) throw new Error('no 40rem breakpoint for the role table');
+  if (!/\.roles-table td::before\s*\{[^}]*content:\s*attr\(data-label\)/.test(block[1])) {
+    throw new Error('stacked cells render without their column labels');
+  }
+  if (!/\.roles-table thead\s*\{[^}]*position:\s*absolute/.test(block[1])) {
+    throw new Error('the header row is not visually hidden when stacked');
+  }
+});
+
+check('stacked role cards reuse the real column headers as labels', () => {
+  const html = read(INDEX_PATH);
+  const table = html.match(/<table class="roles-table">([\s\S]*?)<\/table>/);
+  if (!table) throw new Error('the roles table lost its class, so the stacked layout has no target');
+  /* `\s` after `th` matters: without it `<thead>` matches and the first
+   * "header" swallows the whole head row. */
+  const headers = [...table[1].matchAll(/<th\s[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].trim());
+  if (headers.length !== 3) throw new Error(`expected 3 column headers, found ${headers.length}`);
+  let labelled = 0;
+  for (const row of table[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...row[1].matchAll(/<td data-label="([^"]*)"/g)];
+    if (!cells.length) continue;
+    if (cells.length !== headers.length) throw new Error('a row has a different cell count than the header');
+    cells.forEach((cell, i) => {
+      if (cell[1] !== headers[i]) throw new Error(`cell label "${cell[1]}" does not match header "${headers[i]}"`);
+      labelled += 1;
+    });
+  }
+  if (labelled !== 9) throw new Error(`expected 9 labelled cells, found ${labelled}`);
+});
+
+check('the rendered evidence is committed and cited', () => {
+  const audit = read('AUDIT.md');
+  const shots = ['docs/evidence/landing-1280.png', 'docs/evidence/landing-375.png', 'docs/evidence/focus-copy.png'];
+  for (const rel of shots) {
+    if (!exists(rel)) throw new Error(`${rel} is missing`);
+    const head = fs.readFileSync(path.join(ROOT, rel)).subarray(0, 4);
+    if (head[0] !== 0x89 || head.toString('latin1', 1, 4) !== 'PNG') throw new Error(`${rel} is not a PNG`);
+    if (!audit.includes(path.basename(rel))) throw new Error(`AUDIT.md does not cite ${path.basename(rel)}`);
+  }
 });
 
 /* ------------------------------------------------------------------ */

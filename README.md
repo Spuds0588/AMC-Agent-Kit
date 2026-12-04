@@ -194,7 +194,7 @@ amc-agent-kit/
 npm test          # or: node tests/verify.mjs
 ```
 
-The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the workspace scaffolder is idempotent and refuses to overwrite a trained playbook, that the HTML is genuinely zero-CDN, that the landing page's JSON-LD parses with every FAQ answer visible on the page, that the Pages workflow only copies files that exist, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
+The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the workspace scaffolder is idempotent and refuses to overwrite a trained playbook, that the HTML is genuinely zero-CDN, that the landing page's JSON-LD parses with every FAQ answer visible on the page, that its declared text colours clear WCAG AA and its focus ring stays visible against the dark footer, that the Pages workflow only copies files that exist, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
 
 ---
 
