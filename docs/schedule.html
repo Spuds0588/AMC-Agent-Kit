@@ -107,7 +107,7 @@
   <div id="replyPanel" hidden>
     <div class="card">
       <p style="margin:0 0 10px;font-weight:650" id="chosenLabel"></p>
-      <p class="muted" style="margin:0 0 12px">Tap one: your phone's own app opens with the reply written. Nothing is sent by this page.</p>
+      <p class="muted" id="replyHint" style="margin:0 0 12px">Tap one: your phone's own app opens with the reply written. Nothing is sent by this page.</p>
       <a class="btn" id="smsBtn" href="#">Text this reply</a>
       <a class="btn secondary" id="mailBtn" href="#">Email this reply</a>
       <button class="btn secondary" id="copyBtn" type="button">Copy the reply</button>
@@ -141,6 +141,18 @@
   }
 
   var el = function (id) { return document.getElementById(id); };
+
+  /* The blueprint specifies "OS-aware sms:/mailto: on mobile, maillayer.js on
+   * desktop". A laptop cannot reach a phone's SMS app, so a non-touch device
+   * gets email and copy instead of a button that does nothing. */
+  var isMobile = (function () {
+    try {
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    } catch (err) {
+      /* matchMedia unavailable: fall through to the UA check */
+    }
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  })();
 
   if (!payload) {
     el('broken').hidden = false;
@@ -230,12 +242,16 @@
 
     el('replyText').textContent = links.text;
     el('smsBtn').href = links.sms;
+    el('smsBtn').hidden = !isMobile;
     if (links.mailto) {
       el('mailBtn').href = links.mailto;
       el('mailBtn').hidden = false;
     } else {
       el('mailBtn').hidden = true;
     }
+    el('replyHint').textContent = isMobile
+      ? "Tap one: your phone's own app opens with the reply written. Nothing is sent by this page."
+      : 'Desktop: use email or copy the reply. The windows were sent to a phone — texting works from there.';
     el('replyPanel').hidden = false;
     el('replyPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -254,8 +270,10 @@
     el('noneBtn').href = 'mailto:' + encodeURIComponent(payload.replyTo) +
       '?subject=' + encodeURIComponent('[AMC-' + payload.orderId + '] Other times requested') +
       '&body=' + encodeURIComponent(noneBody);
-  } else {
+  } else if (isMobile) {
     el('noneBtn').href = 'sms:?&body=' + encodeURIComponent(noneBody);
+  } else {
+    el('noneBtn').href = 'mailto:?body=' + encodeURIComponent(noneBody);
   }
 
   render();

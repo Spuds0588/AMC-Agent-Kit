@@ -8,7 +8,7 @@ Zero-infrastructure AI agent kit for appraisal and collateral operations. Automa
 
 ## Read this first: what v0.1 is and is not
 
-This is an **untested, customizable starting point**. The maintainers do not have live access to commercial AMC portals (Mercury Network, Appraisal Scope, ValueLink, Reggora), so **no portal playbook ships pre-built**. You train your portal once with `/train`, and the kit writes a playbook into your own `workspace/` that the agent then follows.
+This is an **untested, customizable starting point**. The maintainers do not have live access to commercial AMC portals (Mercury Network, Appraisal Scope, ValueLink, Reggora), so **no portal playbook ships pre-built**. You train your portal once with `/setup train`, and the kit writes a playbook into your own `workspace/` that the agent then follows.
 
 What that means in practice:
 
@@ -40,7 +40,7 @@ Customize anything operational — cadences, wording, business hours, triggers, 
    ```
 2. **Open the folder in your desktop agent harness** as the workspace root. Not a parent folder — the kit assumes it is the root.
 3. **Scaffold, then run `/setup`.** `npm run setup` (or `node tools/init-workspace.mjs`) creates `workspace/` deterministically — every state file from the templates, safe to re-run, and it will not overwrite anything you have edited. Then `/setup` interviews you once and fills in `workspace/ops-profile.json`. It starts with `dry_run: true`. Leave it true.
-4. **Run `/train`.** Follow `portals/train-my-portal.md` with your portal open. This is the only step that requires your attention for more than a minute: you show the agent your order list, one order detail, and your scheduling + note fields.
+4. **Run `/setup train`.** Follow `portals/train-my-portal.md` with your portal open. This is the only step that requires your attention for more than a minute: you show the agent your order list, one order detail, and your scheduling + note fields.
 5. **Run `/sweep` in dry run.** Read the trace. It should show what it *would* do for each active order and send nothing. If the trace is wrong, fix the playbook — that is cheaper than fixing an email.
 6. **Flip `dry_run` to `false`** in `workspace/ops-profile.json` once the dry-run trace reads correctly, and start with one order, not the whole queue.
 
@@ -53,7 +53,7 @@ Nothing is created at the repo root by `/setup` except under `workspace/`, which
 | Skill | What it does | Leaves behind |
 |---|---|---|
 | `/setup` | One-time interview: role, hours, channels, nudges, bidding | `workspace/ops-profile.json` |
-| `/train` | Trains your portal into a playbook | `workspace/portal-playbook.md` |
+| `/setup train` | Trains your portal into a playbook (`/setup verify` re-checks the selectors) | `workspace/portal-playbook.md` |
 | `/sweep` | Reads the live portal queue, reconciles with local orders, reports drift | updated `orders/active/*`, audit log |
 | `/dispatch` | Sends the initial access/scheduling outreach for accepted orders | `INTENT` → `SENT` records, `jobs.json` |
 | `/bids` | Collects and scores quotes side-by-side (**`AMC_COORDINATOR` only**) | `workspace/bids.json` |
@@ -128,7 +128,7 @@ The payload lives in the URL **fragment** (`#...`), which is never sent to a ser
 
 **To host it on GitHub Pages:** Settings → Pages → *Deploy from a branch* → branch `main`, folder **`/` (root)**, not `/docs`. The page loads `../vendor/maillayer.js`, so serving only `docs/` as the root breaks it. The resulting URL is `https://<you>.github.io/amc-agent-kit/docs/schedule.html`.
 
-The page shows a stale-link warning when the payload timestamp is older than 72 hours. If you need a longer window, edit `staleAfterHours` in `docs/schedule.html`.
+The page shows a stale-link warning when the payload timestamp is older than 72 hours. If you need a different threshold, edit `STALE_HOURS` in `docs/schedule.html` — that constant is the single source of truth for the warning (there is deliberately no `ops-profile.json` field duplicating it). On a phone it offers `sms:`/`mailto:` replies; on a desktop it shows email and copy only, because `sms:` cannot reach a phone from a laptop.
 
 ---
 
@@ -142,6 +142,7 @@ amc-agent-kit/
 ├── TOOLS.md                      connector probe, extraction waterfall, write-before-send
 ├── todo.md                       v0.1 build tracker
 ├── history.md                    append-only build log and decisions
+├── AUDIT.md                      spec-vs-repo audit: every blueprint item, present or missing
 ├── portals/
 │   ├── train-my-portal.md        4-step guided portal training
 │   └── portal-playbook.template.md   target schema → workspace/portal-playbook.md
@@ -181,7 +182,7 @@ The harness checks that every JSON template parses and carries its required keys
 
 1. Replace the kit files (everything except `workspace/`) with the new release.
 2. Run `/setup` in **verify** mode: it re-reads `workspace/ops-profile.json` and adds any new keys with defaults, without touching the values you set.
-3. Re-run `/train` in **verify** mode if the release notes mention a playbook schema change. It re-checks your selectors and reports broken ones instead of overwriting them.
+3. Run `/setup verify` if the release notes mention a playbook schema change. It re-checks your selectors and reports broken ones instead of overwriting them.
 4. Run `npm test` if you want the structural check on the new files.
 
 Your `workspace/` is the only thing that matters. Back it up like it is your job — because operationally, it is.
@@ -190,7 +191,7 @@ Your `workspace/` is the only thing that matters. Back it up like it is your job
 
 ## Honest limitations
 
-* No portal ships pre-trained, and selectors break when vendors redesign. Re-run `/train` when a step reports `SELECTOR_MISS`.
+* No portal ships pre-trained, and selectors break when vendors redesign. Run `/setup verify` when a step reports `SELECTOR_MISS`.
 * Connector coverage varies by harness. Without an email connector, sends become `mailto:`/`sms:` handoffs, which are reliable but not hands-free.
 * The kit cannot verify that a human's confirmation is truthful — only that both parties stated the same specific time.
 * Nothing here is legal advice. `AGENTS.md` §3 encodes a conservative reading of `12 CFR § 1026.42`; your compliance team owns the final word, and they can edit the file.

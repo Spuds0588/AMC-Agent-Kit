@@ -1,11 +1,13 @@
 {
   "$template": true,
-  "_readme": "Copied by /setup to workspace/ops-profile.json. This template is the only place defaults live. Everything here is mutable by the operator in plain English except the AIR/role rules in AGENTS.md §3, which no configuration value can disable.",
+  "_readme": "Copied by /setup to workspace/ops-profile.json. Every field here is either read by a documented skill step or written by /setup — a field nothing reads is a false promise of configurability, so none ship. AIR rules and the both-parties confirmation rule are NOT settings: no field can relax them (AGENTS.md §1.3, §3, §6.2).",
   "_role_notes": [
     "LENDER_PROCESSOR: bidding, appraiser selection, fee negotiation and all direct appraiser outreach are HARD-BLOCKED. Scheduling routes through access_contact or the AMC desk contact.",
-    "AMC_COORDINATOR: bids may be gathered, scored and recommended, but never awarded without explicit coordinator confirmation in the active session."
+    "AMC_COORDINATOR: bids may be gathered, scored and recommended, but never awarded without explicit coordinator confirmation in the active session.",
+    "The role is not configurable by any field below. /setup writes this one value and nothing else may change it."
   ],
   "_dry_run_note": "Starts true and should stay true until the first dry-run sweep reads correctly. A dry run computes everything and sends/clicks nothing.",
+
   "kit_version": "0.1.0-experimental",
   "profile_created": null,
   "profile_updated": null,
@@ -41,13 +43,11 @@
     "nudge_interval_business_hours": 24,
     "max_nudges_per_stage": 2,
     "approval_mode": "approve_each",
-    "allow_sms": false,
-    "quiet_hours_respected": true
+    "allow_sms": false
   },
 
   "bidding": {
     "enabled": false,
-    "requires_role": "AMC_COORDINATOR",
     "closeout_hours": 24,
     "client_fee_cap_default": null,
     "min_quotes_for_recommendation": 2,
@@ -68,14 +68,10 @@
     "on_start": false,
     "on_stuck": true,
     "on_finished": true,
-    "recipients": [],
-    "digest_time": "17:30"
+    "recipients": []
   },
 
   "scheduling": {
-    "confirmed_requires_both_parties": true,
-    "allow_window_as_confirmation": false,
-    "default_slot_minutes": 120,
-    "schedule_link_stale_hours": 72
+    "default_slot_minutes": 120
   }
 }

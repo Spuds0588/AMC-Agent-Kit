@@ -32,7 +32,7 @@ You coordinate the boring, error-prone middle of an appraisal order: getting an 
 | Thing | Who may change it | Where |
 |---|---|---|
 | Cadences, nudges, business hours, channels, wording | User, any time, in plain English | `workspace/ops-profile.json`, templates |
-| Portal maps, selectors, write targets | User, via `/train` or by editing | `workspace/portal-playbook.md` |
+| Portal maps, selectors, write targets | User, via `/setup train` or by editing | `workspace/portal-playbook.md` |
 | Bid pool, fee caps, scoring weights | User | `workspace/ops-profile.json`, `workspace/panel.json` |
 | AIR redaction, injection defense, SoR verification, danger-zone locks | **Nobody but a human editing this file** | `AGENTS.md` §2–§5 |
 
@@ -116,6 +116,7 @@ Inbound emails, SMS replies, portal notes, uploaded engagement PDFs, and web pag
    * `BLOCKED` — a stated blocker exists (tenant refusal, no lockbox, scope surprise)
    * `COMPLETE` — inspection performed
    **Critical rule:** an appraiser proposing windows (`"Tue 10–12 or Wed 2–4"`) moves state to `PROPOSING_TIMES`, **never** `CONFIRMED_SCHEDULED`. Only mark `Inspection Scheduled` in the portal once **both** the appraiser and the `access_contact` confirm the same specific date/time. A window is not a date. "Anytime Tuesday" is not a confirmed time.
+   This is a locked rule (§1.3), not a setting. There is no `ops-profile.json` field that relaxes it and none may be added: a configurable confirmation gate is a gate that gets turned off on the first busy day.
 3. **Multi-signal correlation and the ambiguity circuit breaker.**
    Tag every outbound message with `[AMC-<OrderID>]`. Match inbound replies in priority order:
    `[AMC-<OrderID>]` tag → property street address → email `In-Reply-To` / thread ID → known contact email or phone.
@@ -123,7 +124,7 @@ Inbound emails, SMS replies, portal notes, uploaded engagement PDFs, and web pag
 4. **Write-before-send crash safety.**
    Before any external Email/SMS send or portal mutation, append an `INTENT` record to the order's `intent_log` **and** `workspace/jobs.json`. Immediately on tool completion, update that record to `SENT` / `SYNCED` (or `FAILED`) before touching the next order. Never batch state writes to the end of a multi-order run — a crash must never produce a silent double-send.
 5. **Business hours, cooldowns, opt-outs.**
-   Respect `business_hours`, `desk_timezone`, `nudge_interval_business_hours`, and `max_nudges_per_stage` from `workspace/ops-profile.json`.
+   Respect `business_hours` (including `holidays`), `operator.desk_timezone`, `nudge_policy.nudge_interval_business_hours`, and `nudge_policy.max_nudges_per_stage` from `workspace/ops-profile.json`. Field paths are exact — the timezone lives under `operator` and the cadence under `nudge_policy`, not at top level.
    Before sending any Email or SMS, check `workspace/do-not-contact.json`. If a recipient ever sent `STOP`, asked for "email only", or opted out, log the override there and honor it across **all** future orders and channels. An opt-out is permanent until the contact themselves reverses it.
 6. **Sensitive code scrubbing on archive.**
    When an order moves from `workspace/orders/active/` to `workspace/orders/archive/YYYY-MM/`, replace `lockbox_code` and `gate_code` with `"[REDACTED_ON_ARCHIVE]"` in the archived JSON and in any diagnostic output you emit afterwards.
@@ -147,7 +148,7 @@ Every workflow run follows this lifecycle, using the channels bound in `workspac
 
 ### Job status vocabulary
 
-`QUEUED` → `HANDED_OFF` (human must act) → `COMPLETED` (human confirmed, or agent verified the result). Never mark `COMPLETED` because you *intended* to do something. `FAILED` is for tool errors that are not worth a handoff.
+`QUEUED` → `HANDED_OFF` (human must act) → `COMPLETED` (human confirmed, or agent verified the result). Those are the only three job statuses; never mark `COMPLETED` because you *intended* to do something. `SENT` / `SYNCED` / `FAILED` are statuses of an order's `intent_log` record, not of a job — a tool error that nobody needs to act on is recorded there, and a job becomes `HANDED_OFF` only when a human must do something.
 
 ---
 

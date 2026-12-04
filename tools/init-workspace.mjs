@@ -185,7 +185,7 @@ function buildJobs() {
   doc.kit_version = KIT_VERSION;
   doc.runs = [];
   doc.jobs = [];
-  doc.counters = { queued: 0, handed_off: 0, completed: 0, failed: 0 };
+  doc.counters = { queued: 0, handed_off: 0, completed: 0 };
   return doc;
 }
 
@@ -253,7 +253,7 @@ function buildWorkspaceReadme() {
     '| `ops-profile.json` | role, hours, nudges, channels, `dry_run` |',
     '| `portal-playbook.md` | your trained portal map — the most valuable file here |',
     '| `panel.json` | optional local appraiser panel |',
-    '| `jobs.json` | job ledger: `QUEUED` / `HANDED_OFF` / `COMPLETED` / `FAILED` |',
+    '| `jobs.json` | job ledger: `QUEUED` / `HANDED_OFF` / `COMPLETED` |',
     '| `bids.json` | open bid windows and objective scores (`AMC_COORDINATOR` only) |',
     '| `do-not-contact.json` | permanent opt-outs, honored across all orders |',
     '| `action-queue.md` | human handoffs, newest first |',
@@ -415,7 +415,7 @@ function main() {
     console.log(`  role:      ${role}`);
     console.log('  dry_run:   true (stays true until the first sweep reads correctly)');
     console.log('');
-    console.log('  Next: run /setup to fill in ops-profile.json, then /train against your portal.');
+    console.log('  Next: run /setup to fill in ops-profile.json, then /setup train against your portal.');
     console.log('  Nothing here sends, clicks, or phones home.');
     console.log('');
   }

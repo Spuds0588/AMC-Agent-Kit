@@ -1,6 +1,6 @@
 {
   "$template": true,
-  "_readme": "workspace/jobs.json — the Job Ledger. STUCK without a ledger is a mood; with one, it is a row a human can clear. Status vocabulary: QUEUED -> HANDED_OFF -> COMPLETED, or FAILED for tool errors not worth a handoff.",
+  "_readme": "workspace/jobs.json — the Job Ledger. STUCK without a ledger is a mood; with one, it is a row a human can clear. Status vocabulary is exactly QUEUED -> HANDED_OFF -> COMPLETED (blueprint spec). SENT/SYNCED/FAILED belong to the order's intent_log records, not to jobs.",
   "_rules": [
     "Append an INTENT/QUEUED record BEFORE any send or portal write, and update it immediately after (AGENTS.md §6.4).",
     "Never mark COMPLETED because the agent intended something. COMPLETED requires human confirmation or a verified read-back.",
@@ -43,7 +43,6 @@
   "counters": {
     "queued": 0,
     "handed_off": 0,
-    "completed": 0,
-    "failed": 0
+    "completed": 0
   }
 }

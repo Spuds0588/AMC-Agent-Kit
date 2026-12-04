@@ -142,7 +142,7 @@ Thanks,
 
 Rules:
 * One ask per nudge. "Confirm one of these two windows" beats a paragraph.
-* Second and final nudge changes the channel if `allow_sms` is true — but the opt-out check comes first, every time.
+* Second and final nudge changes the channel only if `nudge_policy.allow_sms` is true — but the opt-out check comes first, every time.
 * Third contact attempt is a human's call, not the agent's. `STUCK` at the cap.
 
 ---
@@ -274,6 +274,8 @@ Tap to pick a window (no login, opens on your phone):
 ---
 
 ## 10. Signature block
+
+Use `operator.signature` from `workspace/ops-profile.json` when it is set; otherwise fall back to this:
 
 ```text
 {OPERATOR_NAME}

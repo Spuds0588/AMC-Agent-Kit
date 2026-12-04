@@ -104,7 +104,7 @@ The pattern that prevents the two worst outcomes: a duplicate email, and a porta
 
 3. IMMEDIATELY RECORD the outcome
    status: "SENT" | "SYNCED"  (with provider message id / read-back value if available)
-   status: "FAILED"           (with the error, and job status FAILED or HANDED_OFF)
+   status: "FAILED"           (with the error; move the job to HANDED_OFF only if a human must act)
 
 4. VERIFY
    messages: confirm the connector returned an id, not just "ok"
@@ -177,7 +177,7 @@ The point of the lock is that these actions are irreversible or economically sig
 | Symptom | Likely cause | Do this |
 |---|---|---|
 | Grid is empty in the DOM | canvas render, or iframe | tier 3 for reading; ask whether the portal has a CSV export (tier 1) |
-| `querySelectorAll` returns 0 after a vendor update | redesign | `/train verify`, report `SELECTOR_MISS`, do not guess a new selector |
+| `querySelectorAll` returns 0 after a vendor update | redesign | `/setup verify`, report `SELECTOR_MISS`, do not guess a new selector |
 | Login/MFA/CAPTCHA | session boundary | `STUCK`, ask the user to authenticate (§5.3). Never attempt credentials. |
 | A modal blocks every click | vendor interstitial, or an unexpected danger dialog | stop, record, hand off (§5) |
 | Values change between read and write | someone else is editing the order | re-read, reconcile, if still divergent → `STUCK` (§5.1) |

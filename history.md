@@ -115,3 +115,27 @@ Format: `## YYYY-MM-DD — title`, then **Did / Checked / Insight / Decisions**.
 3. One `/sync` on an order that is genuinely `CONFIRMED_SCHEDULED`, with a human watching the tab. This is the only skill that mutates the System of Record, and it is where the verify-before-write rule (order id + house number) either works or does not.
 
 Do not start with `/sync` on a live queue. Do not start with a full live sweep. The kit's most likely first bug is a selector that half-matches, and a half-matching selector is survivable in dry run and expensive live.
+
+---
+
+## 2026-12-04 (audit round) — Spec vs. repo consistency pass
+
+**Did.** Audited the shipped tree against the blueprint export item by item — the locked repository layout, the PRD tree, the embedded `AGENTS.md`, and every artifact's comment — rather than against these notes. Wrote `AUDIT.md`. Fixed 11 discrepancies, left 1 as a user decision, and added a 12-check `spec consistency` section so each finding is pinned by an assertion.
+
+**Checked.** `node --check` clean on all three scripts. `npm test` → **119 of 119, exit 0** (was 107). Scaffolder re-verified into a temp root.
+
+**Insight — the dangerous class was not a missing file.** Nothing in the blueprint was absent. The real defects were config fields that *looked* alive: `scheduling.confirmed_requires_both_parties`, `scheduling.allow_window_as_confirmation`, and `bidding.requires_role` each expressed a locked statutory or safety rule as a user preference. No code read any of them, so nothing was broken — but a future maintainer, or a future agent reading `ops-profile.json`, would reasonably conclude the both-parties rule and the AIR role lock were switchable. **A guardrail that appears in a settings file is a guardrail that eventually gets switched off.** Removed all three; `AGENTS.md` §6.2 now says the rule has no config field and none may be added.
+
+**Insight — dead config is worse than absent config.** Eight fields the blueprint requires existed but were honored by no skill step: `triggers.*`, `nudge_policy.approval_mode`, `scheduling.default_slot_minutes`, `operator.signature`, `business_hours.holidays`, `bidding.min_quotes_for_recommendation`, `bidding.client_fee_cap_default`, `panel.use_panel_file`. A missing feature is an honest hole; a setting nothing reads reads as "implemented" to everyone who opens the file. Each is now routed into the step that must obey it (`/sweep`, `/dispatch`, `/bids`, `/chase`, outreach §10), so the config is load-bearing rather than decorative.
+
+**Insight — over-scope cuts both ways.** Two things in the repo were *more* than the blueprint scoped: a tenth skill (`/train`) against an explicit nine-skill list, and a fourth job status (`FAILED`) against a three-status ledger. Both were removed rather than kept and excused. Training folded into `/setup train` / `/setup verify`, which keeps `portals/train-my-portal.md` reachable and matches the fact that `/setup` is the only setup-time skill in the blueprint. `FAILED` moved to where the blueprint's own §6.4 puts it: the order's `intent_log` record, not the job ledger.
+
+**Insight — the failing check was mine, again.** The new "no route to `/train`" assertion fired on the *filename* `portals/train-my-portal.md`, which legitimately contains `/train-`. Same shape as the `git check-ignore` false positive in the scaffolding round: when a consistency check fires, the first question is whether the check or the artifact is wrong. Both times the artifact was right and the regex was wrong, and both times the tempting fix (relax the rule) would have weakened a real guard.
+
+**Insight — one duplicate value, deleted rather than synchronized.** `scheduling.schedule_link_stale_hours` and `STALE_HOURS` in `docs/schedule.html` described the same 72-hour rule, and the README told users to edit the page. Two homes for one number is how a warning silently drifts out of agreement with the rule it enforces. The profile field is gone; the page constant is the only home, and a check keeps the README's name and the `72` in sync.
+
+**D-13 — training is a mode of `/setup`, not a command.** Rationale: the blueprint names exactly nine skills, `/setup` is its only setup-time skill, and it ships `portals/train-my-portal.md` without a `/train` command. If a tenth command is wanted later, that is a policy edit to `SKILLS.md` plus the `AGENTS.md` §1 table — no code changes. Recorded as `A12` in `AUDIT.md`, the one item left for the user.
+
+**D-14 — `ops-profile.json` may only contain fields a documented step honors.** Stated in the template's `_readme` and spot-checked by the suite. The rule exists because the alternative — a settings file that grows faster than the skills that read it — is what produced A4 and A5 in the first place.
+
+**State at end of round.** Every blueprint artifact and workspace state file present. Nine skills, three job statuses, one stale-link constant, panel shape consistent from template to `/bids`. 119 checks green. The portal-facing surface remains exactly as unproven as it was: contracts and dry-run semantics only, labelled untestable in `README.md`, `todo.md` and `AUDIT.md` §8.

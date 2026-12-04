@@ -30,7 +30,7 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 - [x] `templates/ops-profile.template.json` — role, hours, triggers, nudges, bidding, notifications, `dry_run`.
 - [x] `templates/order-state.template.json` — `access_contact`, four milestones, `intent_log`, code fields.
 - [x] `templates/bids.template.json` — quotes, objective scoring weights, recommendation pending human confirmation.
-- [x] `templates/jobs.template.json` — `QUEUED` / `HANDED_OFF` / `COMPLETED` / `FAILED`.
+- [x] `templates/jobs.template.json` — `QUEUED` / `HANDED_OFF` / `COMPLETED` (exactly the blueprint's three; `SENT`/`SYNCED`/`FAILED` live on `intent_log` records).
 - [x] `templates/panel.template.json` — optional local appraiser panel (tier is a coverage fact, not a quality opinion).
 - [x] `templates/outreach-scripts.md` — `[AMC-ID]` tags, mobile-first copy, scheduler link builder, AIR-safe bid and chase templates, STOP handling, banned-language checklist.
   - Proof: verify parses all four JSON templates, checks required keys, and asserts no template contains a real-looking email/phone/code.
@@ -45,9 +45,10 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 
 ## Milestone 5 — Verification and release
 
-- [x] `tests/verify.mjs` — dependency-free: JSON schema shape, PII scan, AIR guard behavior, hash codec, DOM extractors, HTML zero-CDN + local asset resolution + inline-script compilation, markdown link resolution, `.gitignore` coverage.
-- [x] `npm test` green on this machine (Node 20.19.2): **107 of 107 checks, exit 0**.
-  - Proof: `node --check` clean on all three scripts; harness found and I fixed 3 defects in the first round and 3 more in the scaffolding round (`history.md`).
+- [x] `tests/verify.mjs` — dependency-free: JSON schema shape, PII scan, AIR guard behavior, hash codec, DOM extractors, HTML zero-CDN + local asset resolution + inline-script compilation, markdown link resolution, `.gitignore` coverage, and a spec-consistency section.
+- [x] `npm test` green on this machine (Node 20.19.2): **120 of 120 checks, exit 0**.
+  - Proof: `node --check` clean on all three scripts; harness found and I fixed 3 defects in the first round, 2 in the scaffolding round, and 11 spec discrepancies in the audit round (`history.md`, `AUDIT.md`).
+- [x] `AUDIT.md` — spec-vs-repo audit: every blueprint artifact, state file and skill marked present/missing, all 12 discrepancies recorded, untestable items labelled.
 - [x] Manual end-to-end scaffold into a temp root: 8 files + 5 directories created, second run kept all 8 (`created=8 kept=0`, then `kept=8`).
 - [x] Commit and push `main` to `origin` (`Spuds0588/AMC-Agent-Kit`).
 - [~] GitHub Pages enabled for `docs/schedule.html` — **requires the repo owner**; the page is verified structurally, not hosted. Steps are in `README.md`.

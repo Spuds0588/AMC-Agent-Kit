@@ -13,6 +13,7 @@ You need: your portal open in the dedicated tab, one real active order, and the 
 **Goal:** know which extraction tier this portal supports before you spend 20 minutes on the wrong one.
 
 1. Log in yourself. When the **order queue** is on screen, confirm in your harness that the browser connector can see the page.
+   Then check the tab: there must be exactly one portal tab, and it must be the one the agent will use. If other authenticated portal tabs are open, name them and ask which to use — two tabs on the same order is how a write lands in a session the user forgot about. The agent never closes a tab the user opened.
 2. Check for a structured path first:
    * Is there a **CSV / Excel export** on the queue screen? If yes, you have tier 1. Export one file, note the column headers, and skip to Step 2's export branch.
    * Can the connector return a DOM snapshot as JSON? Then tier 2 is viable.
@@ -126,7 +127,7 @@ Then: flip `dry_run: false`, and run `/sync` on **one** order with the human wat
 
 ## Playbook hygiene, forever
 
-* Re-run `/train verify` after any portal release note, any `SELECTOR_MISS`, or any run where more than 20% of rows fail extraction.
+* Re-run `/setup verify` after any portal release note, any `SELECTOR_MISS`, or any run where more than 20% of rows fail extraction.
 * `/scrub-playbook` monthly: sample values drift into playbooks and stay there.
 * If a selector requires an order id inside it (e.g. `#ctl00_ORDER_1042_pnl`), that is a **map defect** — replace it with a relative selector and note it. Otherwise the map only works for one order.
 * Treat `workspace/portal-playbook.md` as the crown jewel of the install. Back it up with `workspace/`; it is the expensive part.

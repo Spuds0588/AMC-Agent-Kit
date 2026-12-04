@@ -1,6 +1,6 @@
 # portal-playbook.md — {{PORTAL_VENDOR}} @ {{TRAINED_ON}}
 
-> Template. `/train` copies this to `workspace/portal-playbook.md` and fills it in.
+> Template. `/setup train` copies this to `workspace/portal-playbook.md` and fills it in.
 > Everything in `{{braces}}` is a placeholder. If a value is genuinely unknown, write `UNKNOWN` — never guess a selector.
 > This file is the map every other skill navigates by. A wrong selector here produces confident wrong writes, which is the worst failure mode in the kit.
 

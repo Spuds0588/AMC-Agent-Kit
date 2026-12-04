@@ -14,7 +14,7 @@
  *   - every relative Markdown link resolves
  *   - /workspace/ is git-ignored
  *
- * It cannot test a real AMC portal. Nothing here replaces /train against a
+ * It cannot test a real AMC portal. Nothing here replaces `/setup train` against a
  * live portal; see README "Honest limitations".
  */
 
@@ -79,6 +79,7 @@ const MANIFEST = [
   'TOOLS.md',
   'todo.md',
   'history.md',
+  'AUDIT.md',
   '.gitignore',
   'package.json',
   'portals/train-my-portal.md',
@@ -157,10 +158,14 @@ check('order-state stores no AIR-toxic value fields', () => {
   }
 });
 
-check('jobs template uses the documented status vocabulary', () => {
+check('job ledger vocabulary is exactly the blueprint\'s three statuses', () => {
   const raw = read('templates/jobs.template.json');
-  for (const status of ['QUEUED', 'HANDED_OFF', 'COMPLETED', 'FAILED']) {
+  for (const status of ['QUEUED', 'HANDED_OFF', 'COMPLETED']) {
     if (!raw.includes(status)) throw new Error(`missing status ${status}`);
+  }
+  if (/"failed"\s*:/.test(raw)) throw new Error('jobs counters carry a fourth status; blueprint scopes three');
+  if (/`FAILED` is for tool errors/.test(read('AGENTS.md'))) {
+    throw new Error('AGENTS.md still describes FAILED as a job status (it belongs to intent_log records)');
   }
 });
 
@@ -660,6 +665,137 @@ check('--help does not touch the filesystem', () => {
 });
 
 /* ------------------------------------------------------------------ */
+section('spec consistency');
+
+const PROFILE_PATH = 'templates/ops-profile.template.json';
+
+check('role values are spelled identically everywhere they are read', () => {
+  const profile = json(PROFILE_PATH);
+  const roles = ['LENDER_PROCESSOR', 'AMC_COORDINATOR'];
+  if (!roles.includes(profile.role)) throw new Error(`unexpected default role: ${profile.role}`);
+  const agents = read('AGENTS.md');
+  for (const role of roles) {
+    if (!agents.includes(`\`${role}\``)) throw new Error(`AGENTS.md never names ${role}`);
+  }
+  if (/AMC-COORDINATOR|LENDER-PROCESSOR/.test(agents + read('SKILLS.md'))) {
+    throw new Error('a hyphenated role variant exists; only the underscored constants are valid');
+  }
+});
+
+check('ops-profile exposes no switch for a locked rule', () => {
+  const flat = JSON.stringify(json(PROFILE_PATH));
+  for (const banned of ['confirmed_requires_both_parties', 'allow_window_as_confirmation', 'requires_role']) {
+    if (flat.includes(banned)) throw new Error(`${banned} turns a locked statutory/safety rule into a setting`);
+  }
+});
+
+check('ops-profile carries no field that nothing reads', () => {
+  const flat = JSON.stringify(json(PROFILE_PATH));
+  for (const dead of ['quiet_hours_respected', 'digest_time', 'schedule_link_stale_hours']) {
+    if (flat.includes(dead)) throw new Error(`${dead} is read by no skill step and documented nowhere`);
+  }
+});
+
+check('every ops-profile path the docs name exists in the schema', () => {
+  const profile = json(PROFILE_PATH);
+  const paths = [
+    'role', 'dry_run',
+    'operator.name', 'operator.email', 'operator.send_as', 'operator.send_as_verified',
+    'operator.desk_timezone', 'operator.signature',
+    'business_hours.start', 'business_hours.end', 'business_hours.days', 'business_hours.holidays',
+    'triggers.auto_sweep_interval_minutes', 'triggers.new_order_lookback_hours',
+    'triggers.auto_start_on_new_order', 'triggers.sweep_requires_confirmation',
+    'nudge_policy.nudge_interval_business_hours', 'nudge_policy.max_nudges_per_stage',
+    'nudge_policy.approval_mode', 'nudge_policy.allow_sms',
+    'bidding.enabled', 'bidding.closeout_hours', 'bidding.client_fee_cap_default',
+    'bidding.min_quotes_for_recommendation', 'bidding.scoring_weights.fee_vs_cap',
+    'bidding.scoring_weights.turn_time', 'bidding.scoring_weights.panel_tier',
+    'panel.use_panel_file', 'panel.panel_file',
+    'notifications.channel', 'notifications.on_start', 'notifications.on_stuck',
+    'notifications.on_finished', 'notifications.recipients',
+    'scheduling.default_slot_minutes'
+  ];
+  for (const dotted of paths) {
+    let node = profile;
+    for (const part of dotted.split('.')) {
+      if (node === null || typeof node !== 'object' || !(part in node)) {
+        throw new Error(`ops-profile is missing ${dotted}`);
+      }
+      node = node[part];
+    }
+  }
+});
+
+check('docs never name a nested field as if it were top-level', () => {
+  for (const rel of ['AGENTS.md', 'SKILLS.md', 'TOOLS.md', 'README.md']) {
+    const raw = read(rel);
+    for (const bare of ['desk_timezone', 'nudge_interval_business_hours', 'max_nudges_per_stage']) {
+      if (raw.includes(`\`${bare}\``)) {
+        throw new Error(`${rel} names \`${bare}\` without its ops-profile path`);
+      }
+    }
+  }
+});
+
+check('panel.json shape agrees between template, profile and skills', () => {
+  const panel = json('templates/panel.template.json');
+  if (!Array.isArray(panel.appraisers)) throw new Error('panel must key its list as "appraisers"');
+  const profile = json(PROFILE_PATH);
+  if (profile.panel.panel_file !== 'workspace/panel.json') throw new Error('panel_file path drifted from the workspace tree');
+  if (!read('SKILLS.md').includes('workspace/panel.json')) throw new Error('no skill routes to panel.json');
+  if (!read('templates/bids.template.json').includes('panel_tier')) {
+    throw new Error('bids must record panel_tier, which is the panel field the scoring reads');
+  }
+});
+
+check('portal training is routed only through /setup, never a removed command', () => {
+  const docs = ['README.md', 'SKILLS.md', 'TOOLS.md', 'AGENTS.md', 'portals/train-my-portal.md', 'portals/portal-playbook.template.md']
+    .map(read).join('\n');
+  /* Match the command form only: the filename `portals/train-my-portal.md`
+   * legitimately contains "/train-" and must not trip this. */
+  if (/`\/train`|run \/train/.test(docs)) throw new Error('a doc still routes to /train; training is `/setup train`');
+  if (!/`\/setup train`/.test(docs)) throw new Error('/setup train is never named, so training is unreachable');
+});
+
+check('every npm script points at a file that exists', () => {
+  const pkg = json('package.json');
+  for (const [name, cmd] of Object.entries(pkg.scripts)) {
+    const found = cmd.match(/(?:tools|tests|docs|vendor|templates)\/[\w./-]+\.(?:mjs|js|html)/);
+    if (!found) throw new Error(`script "${name}" has no local entry point: ${cmd}`);
+    if (!exists(found[0])) throw new Error(`script "${name}" points at missing ${found[0]}`);
+  }
+});
+
+check('no dead artifact: every shipped helper, template and page is referenced', () => {
+  const shipped = ['templates', 'tools', 'portals', 'vendor', 'docs']
+    .flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).map((f) => `${dir}/${f}`));
+  const corpus = [
+    'AGENTS.md', 'SKILLS.md', 'TOOLS.md', 'README.md', 'package.json',
+    'tools/init-workspace.mjs', 'tests/verify.mjs', 'docs/schedule.html', 'templates/operator-composer.html'
+  ].map(read).join('\n');
+  for (const file of shipped) {
+    if (!corpus.includes(path.basename(file))) throw new Error(`${file} is referenced by nothing`);
+  }
+});
+
+check('schedule page is OS-aware, as the blueprint specifies', () => {
+  const raw = read('docs/schedule.html');
+  if (!/pointer:\s*coarse/.test(raw)) throw new Error('no coarse-pointer check');
+  if (!/el\('smsBtn'\)\.hidden = !isMobile/.test(raw)) throw new Error('the sms button is not gated on device');
+});
+
+check('README names the real stale-link constant', () => {
+  const readme = read('README.md');
+  if (!/STALE_HOURS/.test(readme)) throw new Error('README does not name STALE_HOURS');
+  if (/staleAfterHours/.test(readme)) throw new Error('README names an identifier that does not exist');
+  if (!/STALE_HOURS\s*=\s*72/.test(read('docs/schedule.html'))) throw new Error('schedule.html changed the constant the README documents');
+});
+
+check('portal training includes the tab check the blueprint names', () => {
+  if (!/exactly one portal tab/.test(read('portals/train-my-portal.md'))) throw new Error('no tab check in training step 1');
+});
+
+/* ------------------------------------------------------------------ */
 section('html: zero cdn and asset resolution');
 
 const HTML_FILES = ['docs/schedule.html', 'templates/operator-composer.html'];
@@ -811,12 +947,17 @@ check('README discloses the untested status', () => {
 });
 
 check('every skill has a contract and is listed in the README', () => {
-  const skills = ['/setup', '/train', '/sweep', '/dispatch', '/bids', '/chase', '/sync', '/escalate', '/report-issue', '/scrub-playbook'];
+  /* Exactly the nine the blueprint's SKILLS.md comment names — no tenth. */
+  const skills = ['/setup', '/sweep', '/dispatch', '/bids', '/chase', '/sync', '/escalate', '/report-issue', '/scrub-playbook'];
   const skillDoc = read('SKILLS.md');
   const readme = read('README.md');
   for (const skill of skills) {
     if (!skillDoc.includes(`## \`${skill}\``)) throw new Error(`SKILLS.md missing contract for ${skill}`);
     if (!readme.includes(skill)) throw new Error(`README missing ${skill}`);
+  }
+  const contracts = (skillDoc.match(/^## `\/[a-z-]+`/gm) || []).length;
+  if (contracts !== skills.length) {
+    throw new Error(`SKILLS.md has ${contracts} skill contracts, blueprint scopes ${skills.length}`);
   }
 });
 
