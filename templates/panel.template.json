@@ -1,0 +1,37 @@
+{
+  "$template": true,
+  "_readme": "workspace/panel.json — OPTIONAL local appraiser panel. Only used when ops-profile.json sets panel.use_panel_file = true. Bias check: a panel is a list of eligible vendors, not a shortlist. Store tier and coverage facts, never 'who we like'. Fees live in bids.json, not here.",
+  "_tier_note": "panel_tier is 1 (preferred), 2 (standard), 3 (overflow). Tier is a coverage/dependency fact set by the operator, not a quality opinion about a person.",
+  "_licence_note": "license_number is stored locally for eligibility checks only. Never copy it into an outbound message, a portal note, or a shared schedule link.",
+
+  "kit_version": "0.1.0-experimental",
+  "updated_at": null,
+  "source": "manual",
+  "appraisers": [
+    {
+      "appraiser_id": "APP-0001",
+      "name": "",
+      "company": "",
+      "email": "",
+      "phone": "",
+      "preferred_channel": "email",
+      "license_state": "",
+      "license_number": "",
+      "license_expires": null,
+      "panel_tier": 2,
+      "coverage": {
+        "states": [],
+        "counties": [],
+        "zips": []
+      },
+      "property_types": ["SFR"],
+      "occupancy_ok": ["OWNER_OCCUPIED", "TENANT_OCCUPIED", "VACANT"],
+      "languages": [],
+      "max_turn_time_business_days": null,
+      "active": true,
+      "do_not_contact": false,
+      "notes": "",
+      "last_engaged_at": null
+    }
+  ]
+}

@@ -83,3 +83,35 @@ Format: `## YYYY-MM-DD — title`, then **Did / Checked / Insight / Decisions**.
 **Not verified, and not verifiable here:** no AMC portal was touched, so `/train`, `/sweep`, `/dispatch`, `/sync` have contracts and no live proof. GitHub Pages is documented but not enabled — that needs the repo owner. The two HTML pages compile and their logic is unit-tested, but neither was rendered in a browser, so their visual layout is unconfirmed. All three limitations are stated in `README.md` and `todo.md` rather than papered over.
 
 **Insight — what v1 actually is.** Honest summary for whoever reads this next: v0.1 is a *governed operating manual plus four schemas plus one link encoder*. The scheduler page, the composer, and the extractors are supporting cast. The load-bearing artifact is `AGENTS.md`, because it is the only thing here that stops a plausible-sounding request from producing an AIR violation. If v0.2 only adds features and does not test the manual against a real desk, it will be a bigger kit with the same unproven core.
+
+---
+
+## 2026-12-04 (later) — Workspace scaffolding: making `/setup` mechanical
+
+**Did.** Added `tools/init-workspace.mjs` (idempotent scaffolder with `--root`, `--migrate`, `--dry-run`), `templates/panel.template.json`, `npm run setup` / `npm run migrate`, rewrote `/setup`'s steps around the script, and updated the README (quickstart, repo map, a pilot-metrics table, verification note). Added 12 checks: 8 for the scaffolder, 1 for the panel template, and replaced the workspace-existence check with a real `git check-ignore` probe.
+
+**Checked.** `node --check` clean on all three scripts. `npm test` → **107 of 107, exit 0**. Manual run into a temp root: 8 files + 5 directories, `created=8 kept=0 dirs=5`, and a second run reported `kept=8`. Verified the generated tree, the `role`/`dry_run` footer, and that `--migrate` on a corrupt `jobs.json` reports and leaves it alone.
+
+**Insight — the gap was the dangerous kind.** `workspace/` was documented as "created locally by `/setup`", which was true only if a model reliably hand-wrote eight state files. The role lock reads `role` from `ops-profile.json`: a typo there does not throw, it silently makes the AIR lock a no-op, and every downstream skill then trusts a file that lies. So the highest-risk remaining item in the kit was not a missing feature — it was an unowned file shape. Now one script owns the shape, and it physically cannot invent a role (`role` defaults to the restrictive mode; `/setup` fills it in).
+
+**Insight — "never overwrite" is the whole design, not a nicety.** `portal-playbook.md` costs a human 20 minutes of portal training and is unreproducible from anything in the repo. If any upgrade path can regenerate it, the kit will eventually destroy the most valuable artifact it has — probably during the upgrade that was supposed to help. The script therefore has **no flag** that overwrites it, and a test asserts a sentinel selector survives two runs including `--migrate`. A guard you cannot turn off beats a guard you promise not to use.
+
+**Insight — `git check-ignore` and the missing trailing slash.** The new check failed on the first run, and the tempting conclusion ("the `.gitignore` pattern is broken") was wrong. `git check-ignore workspace` fails when the directory does not exist yet, because git lexes a nonexistent path as a *file*, and `/workspace/` matches only directories. The fix was to probe `workspace/ops-profile.json`, not to relax the pattern. Acting on the first conclusion would have removed the trailing slash and made the ignore rule match a file named `workspace` too — a quiet widening of a safety rule to satisfy a bad test. Recorded because this exact shape of error (`test is wrong, pattern is right`) is how guardrails get weakened over time.
+
+**Insight — the suite was green while the output was ugly.** `--migrate` ran twice (before and after scaffolding), so every problem printed twice and every file was read twice. `npm test` passed through all of it; I caught it by reading the stderr of a manual run. A green suite says the assertions hold, not that the operator-facing output is readable — and the operator is the only one reading it.
+
+**D-11 — the scaffolder refuses to guess a role.** `role` scaffolds as `LENDER_PROCESSOR` (the restrictive mode) and nothing in the script changes it. `--migrate` restores missing *schema* fields but never a missing *decision*. An agent that "helpfully" picks `AMC_COORDINATOR` has disabled the bidding lock for an entire install, permanently, with no error.
+
+**D-12 — pilot metrics are computed from the audit log, not collected by telemetry.** The README now states six pilot metrics (setup time, handoff-free reconcile rate, scheduling latency, nudges per order, wrong-order syncs, AIR incidents). All six are derivable from `logs/audit-YYYY-MM.jsonl` with no instrumentation, which keeps the no-telemetry promise (D-07) intact while still giving a pilot owner something to judge the kit by. The last two are listed as defects, not rates — a number that must stay at zero is not a KPI.
+
+**Scope status: complete.** Every file in the blueprint tree now exists, including `workspace/` (which is now produced rather than described). All five build milestones are done except the two that require a human: live portal training (`/train` against a real AMC portal — no access, no credentials, and by design the kit ships none) and enabling GitHub Pages (`docs/schedule.html` is structurally verified, not hosted).
+
+**What "complete" has to mean under our testing limits.** The portal-facing surface — `/sweep`, `/dispatch`, `/chase`, `/sync` — has contracts and **zero live evidence**. We cannot fix that here, and pretending otherwise would be the worst thing this log could do. So the completion criterion used is: *every scoped artifact exists, every locally-testable behaviour is tested, and every untestable behaviour is labelled untestable in the docs the user reads.* That is now true. It was not true an hour ago, because the scaffolder's behaviour was asserted in prose rather than executed.
+
+**If someone gets one hour with a real portal, test these three, in this order:**
+
+1. `/train` on the order list, then `/sweep` in dry run. If the row counts and statuses match what the portal shows, the whole read path is likely sane.
+2. One `/dispatch` in dry run, checking that the drafted message contains the `[AMC-ID]` tag and no banned phrase. This catches template and air-check regressions cheaply.
+3. One `/sync` on an order that is genuinely `CONFIRMED_SCHEDULED`, with a human watching the tab. This is the only skill that mutates the System of Record, and it is where the verify-before-write rule (order id + house number) either works or does not.
+
+Do not start with `/sync` on a live queue. Do not start with a full live sweep. The kit's most likely first bug is a selector that half-matches, and a half-matching selector is survivable in dry run and expensive live.

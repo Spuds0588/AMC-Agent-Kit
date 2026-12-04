@@ -5,6 +5,8 @@
   "description": "Zero-infrastructure AI agent kit for appraisal and collateral operations. Static docs, JSON templates, and zero-CDN browser helpers.",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
+    "setup": "node tools/init-workspace.mjs",
+    "migrate": "node tools/init-workspace.mjs --migrate",
     "test": "node tests/verify.mjs"
   },
   "engines": {

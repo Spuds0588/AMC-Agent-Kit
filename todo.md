@@ -22,6 +22,8 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 - [x] `portals/portal-playbook.template.md` — target schema including internal vs. client-visible note paths and the danger-zone list.
 - [x] `tools/dom-extractors.js` — `tableToJson`, `snapshotFormFields`, `findOrderRow`, `diffFields`, all read-only, `[AMC-KIT]` logs, no clicks and no form submission.
   - Proof: verify runs the extractors against a synthetic DOM stub and asserts row parsing, form snapshot, address/order matching, and that no extractor function calls `.click(` or `.submit(`.
+- [x] `tools/init-workspace.mjs` — deterministic, idempotent workspace scaffolding (`--root`, `--migrate`, `--dry-run`), wired as `npm run setup` / `npm run migrate` and called by `/setup`.
+  - Proof: 8 checks scaffold into a temp dir and assert the full tree, `dry_run: true`, the restrictive role default, empty ledgers, no credentials/PII, no clobbering of a trained playbook across two runs, `--migrate` restoring only missing fields, corrupt-file reporting, `--dry-run` writing nothing, and refusal to target a filesystem root.
 
 ## Milestone 3 — Schemas and communication templates
 
@@ -29,6 +31,7 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 - [x] `templates/order-state.template.json` — `access_contact`, four milestones, `intent_log`, code fields.
 - [x] `templates/bids.template.json` — quotes, objective scoring weights, recommendation pending human confirmation.
 - [x] `templates/jobs.template.json` — `QUEUED` / `HANDED_OFF` / `COMPLETED` / `FAILED`.
+- [x] `templates/panel.template.json` — optional local appraiser panel (tier is a coverage fact, not a quality opinion).
 - [x] `templates/outreach-scripts.md` — `[AMC-ID]` tags, mobile-first copy, scheduler link builder, AIR-safe bid and chase templates, STOP handling, banned-language checklist.
   - Proof: verify parses all four JSON templates, checks required keys, and asserts no template contains a real-looking email/phone/code.
 
@@ -43,8 +46,9 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 ## Milestone 5 — Verification and release
 
 - [x] `tests/verify.mjs` — dependency-free: JSON schema shape, PII scan, AIR guard behavior, hash codec, DOM extractors, HTML zero-CDN + local asset resolution + inline-script compilation, markdown link resolution, `.gitignore` coverage.
-- [x] `npm test` green on this machine (Node 20.19.2): **95 of 95 checks, exit 0**.
-  - Proof: `node --check` clean on both classic scripts; harness found and I fixed 3 defects before this run (`history.md`, verification entry).
+- [x] `npm test` green on this machine (Node 20.19.2): **107 of 107 checks, exit 0**.
+  - Proof: `node --check` clean on all three scripts; harness found and I fixed 3 defects in the first round and 3 more in the scaffolding round (`history.md`).
+- [x] Manual end-to-end scaffold into a temp root: 8 files + 5 directories created, second run kept all 8 (`created=8 kept=0`, then `kept=8`).
 - [x] Commit and push `main` to `origin` (`Spuds0588/AMC-Agent-Kit`).
 - [~] GitHub Pages enabled for `docs/schedule.html` — **requires the repo owner**; the page is verified structurally, not hosted. Steps are in `README.md`.
 - [ ] Live portal training against a real AMC portal — **cannot be done here** (no portal access, no credentials, and by design the kit ships none).

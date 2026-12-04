@@ -28,7 +28,7 @@ Customize anything operational — cadences, wording, business hours, triggers, 
 * A desktop AI harness with **local file tools** and **browser/connector tools** (e.g. Claude Cowork, or any MCP-compatible harness with a filesystem + browser MCP). Web-only chat cannot use this kit — it needs to write `./workspace/`.
 * A browser session you can log into your AMC portal with. The kit never touches your credentials.
 * Optional: an Email/SMS connector. Without one, the kit falls back to `mailto:`/`sms:` links and the local composer — still functional, just more clicks.
-* Node 18+ **only** if you want to run the verification harness (`npm test`). The kit itself needs no Node.
+* Node 18+ for `npm run setup` (the workspace scaffolder) and `npm test`. That is the whole dependency: no packages, no lockfile, no install step. The browser helpers are plain script tags and the agent skills need nothing at all — but the scaffolder is the only sanctioned way to create `workspace/`, so treat Node as a requirement rather than a nicety.
 
 ---
 
@@ -39,7 +39,7 @@ Customize anything operational — cadences, wording, business hours, triggers, 
    git clone <REPO_URL> amc-agent-kit
    ```
 2. **Open the folder in your desktop agent harness** as the workspace root. Not a parent folder — the kit assumes it is the root.
-3. **Run `/setup`.** The wizard interviews you once and writes `workspace/ops-profile.json`, `workspace/portal-playbook.md`, and `workspace/panel.json`. It starts with `dry_run: true`. Leave it true.
+3. **Scaffold, then run `/setup`.** `npm run setup` (or `node tools/init-workspace.mjs`) creates `workspace/` deterministically — every state file from the templates, safe to re-run, and it will not overwrite anything you have edited. Then `/setup` interviews you once and fills in `workspace/ops-profile.json`. It starts with `dry_run: true`. Leave it true.
 4. **Run `/train`.** Follow `portals/train-my-portal.md` with your portal open. This is the only step that requires your attention for more than a minute: you show the agent your order list, one order detail, and your scheduling + note fields.
 5. **Run `/sweep` in dry run.** Read the trace. It should show what it *would* do for each active order and send nothing. If the trace is wrong, fix the playbook — that is cheaper than fixing an email.
 6. **Flip `dry_run` to `false`** in `workspace/ops-profile.json` once the dry-run trace reads correctly, and start with one order, not the whole queue.
@@ -64,6 +64,23 @@ Nothing is created at the repo root by `/setup` except under `workspace/`, which
 | `/scrub-playbook` | Re-redacts codes and stale PII across the workspace | scrubbed files |
 
 Full contracts: [`SKILLS.md`](SKILLS.md). Browser/extraction mechanics: [`TOOLS.md`](TOOLS.md). Non-negotiable rules: [`AGENTS.md`](AGENTS.md).
+
+---
+
+## What success looks like in a pilot
+
+Not revenue. These, and all of them are computable from `workspace/logs/audit-YYYY-MM.jsonl`:
+
+| Metric | How to compute it | Pilot target |
+|---|---|---|
+| Setup time | clock time from unzip to the first clean dry-run sweep | under 15 minutes |
+| Orders reconciled without a handoff | `sweep` rows with no `HANDED_OFF` job ÷ total rows | above 80% |
+| Scheduling latency | `milestones.confirmation.at` − `created_at`, business hours only | 1–2 business days faster than the desk's baseline |
+| Nudges per order | count of `SENT` records for one order | ≤ 2, and never above the configured cap |
+| Wrong-order syncs | `SYNCED` records whose address check failed | **0** |
+| AIR incidents | outbound messages containing a banned phrase | **0** |
+
+The last two are not metrics to improve, they are defects. A single wrong-order sync or AIR incident stops the pilot until the playbook is fixed — the whole point of the verify-before-write rule is that this number never becomes a rate.
 
 ---
 
@@ -129,12 +146,14 @@ amc-agent-kit/
 │   ├── train-my-portal.md        4-step guided portal training
 │   └── portal-playbook.template.md   target schema → workspace/portal-playbook.md
 ├── tools/
-│   └── dom-extractors.js         read-only table/form extractors with [AMC-KIT] logs
+│   ├── dom-extractors.js         read-only table/form extractors with [AMC-KIT] logs
+│   └── init-workspace.mjs        deterministic, idempotent workspace scaffolding
 ├── templates/
 │   ├── ops-profile.template.json
 │   ├── order-state.template.json
 │   ├── bids.template.json
 │   ├── jobs.template.json
+│   ├── panel.template.json       optional local appraiser panel
 │   ├── outreach-scripts.md
 │   └── operator-composer.html    zero-CDN local composer
 ├── docs/
@@ -154,7 +173,7 @@ amc-agent-kit/
 npm test          # or: node tests/verify.mjs
 ```
 
-The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the HTML is genuinely zero-CDN, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
+The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the workspace scaffolder is idempotent and refuses to overwrite a trained playbook, that the HTML is genuinely zero-CDN, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
 
 ---
 

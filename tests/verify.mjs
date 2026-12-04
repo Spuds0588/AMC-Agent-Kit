@@ -19,8 +19,10 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -82,10 +84,12 @@ const MANIFEST = [
   'portals/train-my-portal.md',
   'portals/portal-playbook.template.md',
   'tools/dom-extractors.js',
+  'tools/init-workspace.mjs',
   'templates/ops-profile.template.json',
   'templates/order-state.template.json',
   'templates/bids.template.json',
   'templates/jobs.template.json',
+  'templates/panel.template.json',
   'templates/outreach-scripts.md',
   'templates/operator-composer.html',
   'docs/schedule.html',
@@ -117,7 +121,8 @@ const REQUIRED_KEYS = {
     'stage', 'milestones', 'precheck', 'access_details', 'intent_log'
   ],
   'templates/bids.template.json': ['windows'],
-  'templates/jobs.template.json': ['runs', 'jobs', 'counters']
+  'templates/jobs.template.json': ['runs', 'jobs', 'counters'],
+  'templates/panel.template.json': ['appraisers']
 };
 
 for (const [rel, keys] of Object.entries(REQUIRED_KEYS)) {
@@ -496,6 +501,165 @@ check('extractors are read-only by construction', () => {
 });
 
 /* ------------------------------------------------------------------ */
+section('workspace scaffolder');
+
+const INIT = path.join(ROOT, 'tools', 'init-workspace.mjs');
+const tempRoots = [];
+
+function runInit(args) {
+  return execFileSync(process.execPath, [INIT, ...args], { cwd: ROOT, encoding: 'utf8' });
+}
+
+function tempRoot() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amc-kit-'));
+  tempRoots.push(dir);
+  return dir;
+}
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(abs, out);
+    else out.push(abs);
+  }
+  return out;
+}
+
+const SCAFFOLDED = [
+  'README.md', 'ops-profile.json', 'portal-playbook.md', 'panel.json',
+  'jobs.json', 'bids.json', 'do-not-contact.json', 'action-queue.md'
+];
+const SCAFFOLDED_DIRS = ['orders/active', 'orders/archive', 'logs'];
+
+check('scaffolds a complete, empty, valid workspace', () => {
+  const root = tempRoot();
+  runInit(['--root', root]);
+  const ws = path.join(root, 'workspace');
+
+  for (const rel of SCAFFOLDED) {
+    if (!fs.existsSync(path.join(ws, rel))) throw new Error(`missing workspace/${rel}`);
+  }
+  for (const rel of SCAFFOLDED_DIRS) {
+    if (!fs.existsSync(path.join(ws, rel))) throw new Error(`missing directory workspace/${rel}`);
+  }
+
+  const profile = JSON.parse(fs.readFileSync(path.join(ws, 'ops-profile.json'), 'utf8'));
+  if (profile.dry_run !== true) throw new Error('dry_run must scaffold as true');
+  if (profile.role !== 'LENDER_PROCESSOR') throw new Error('scaffold must default to the restrictive role');
+  if ('$template' in profile || '_readme' in profile) throw new Error('template metadata leaked into live state');
+  if (!profile.operator || !profile.scheduling) throw new Error('profile is not shaped from the template');
+  if (!profile.profile_created) throw new Error('profile_created not stamped');
+
+  const jobs = JSON.parse(fs.readFileSync(path.join(ws, 'jobs.json'), 'utf8'));
+  if (jobs.jobs.length !== 0 || jobs.runs.length !== 0) throw new Error('job ledger should start empty');
+  if ('jobs' in jobs === false) throw new Error('job ledger shape missing');
+
+  const bids = JSON.parse(fs.readFileSync(path.join(ws, 'bids.json'), 'utf8'));
+  if (bids.windows.length !== 0) throw new Error('bid windows should start empty');
+
+  const panel = JSON.parse(fs.readFileSync(path.join(ws, 'panel.json'), 'utf8'));
+  if (panel.appraisers.length !== 0) throw new Error('panel should start empty');
+
+  const dnc = JSON.parse(fs.readFileSync(path.join(ws, 'do-not-contact.json'), 'utf8'));
+  if (dnc.contacts.length !== 0) throw new Error('opt-out registry should start empty');
+});
+
+check('scaffolded state carries no credentials or contact data', () => {
+  const root = tempRoot();
+  runInit(['--root', root]);
+  const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  const PHONE = /\b\d{3}[-.\s)]?\d{3}[-.\s]\d{4}\b/g;
+  const SECRET = /(api[_-]?key|password|secret|token|bearer)\s*[:=]\s*\S{6,}/i;
+  for (const file of walk(path.join(root, 'workspace'))) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const emails = (raw.match(EMAIL) || []).filter((e) => !/@example\.(invalid|com)$/i.test(e));
+    if (emails.length) throw new Error(`${path.basename(file)}: email-like value`);
+    if ((raw.match(PHONE) || []).length) throw new Error(`${path.basename(file)}: phone-like value`);
+    if (SECRET.test(raw)) throw new Error(`${path.basename(file)}: credential-shaped value`);
+  }
+});
+
+check('re-running never overwrites user state or a trained playbook', () => {
+  const root = tempRoot();
+  runInit(['--root', root]);
+  const ws = path.join(root, 'workspace');
+  const profilePath = path.join(ws, 'ops-profile.json');
+
+  const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+  profile.role = 'AMC_COORDINATOR';
+  profile.dry_run = false;
+  profile.operator.desk_timezone = 'America/Denver';
+  fs.writeFileSync(profilePath, `${JSON.stringify(profile, null, 2)}\n`);
+
+  const playbookPath = path.join(ws, 'portal-playbook.md');
+  fs.writeFileSync(playbookPath, '# trained\norder_list.selector = #orderGrid\n');
+
+  runInit(['--root', root]);
+  runInit(['--root', root, '--migrate']);
+
+  const after = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+  if (after.role !== 'AMC_COORDINATOR') throw new Error('role was reset by a re-run');
+  if (after.dry_run !== false) throw new Error('dry_run was forced back on');
+  if (after.operator.desk_timezone !== 'America/Denver') throw new Error('an operator value was overwritten');
+  if (!fs.readFileSync(playbookPath, 'utf8').includes('#orderGrid')) {
+    throw new Error('a trained playbook was overwritten — the most expensive possible data loss');
+  }
+});
+
+check('--migrate restores missing fields and leaves values alone', () => {
+  const root = tempRoot();
+  runInit(['--root', root]);
+  const profilePath = path.join(root, 'workspace', 'ops-profile.json');
+
+  const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+  profile.role = 'AMC_COORDINATOR';
+  delete profile.scheduling;
+  delete profile.bidding.scoring_weights;
+  fs.writeFileSync(profilePath, `${JSON.stringify(profile, null, 2)}\n`);
+
+  const out = runInit(['--root', root, '--migrate']);
+  const after = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+
+  if (!after.scheduling) throw new Error('top-level field not restored');
+  if (!after.bidding || !after.bidding.scoring_weights) throw new Error('nested field not restored');
+  if (after.role !== 'AMC_COORDINATOR') throw new Error('migrate clobbered an existing value');
+  if (!/added fields/.test(out)) throw new Error('migrate did not report which keys it added');
+});
+
+check('--migrate reports a corrupt state file instead of repairing it', () => {
+  const root = tempRoot();
+  runInit(['--root', root]);
+  const jobsPath = path.join(root, 'workspace', 'jobs.json');
+  fs.writeFileSync(jobsPath, '{ this is not json');
+
+  const out = runInit(['--root', root, '--migrate']);
+  if (fs.readFileSync(jobsPath, 'utf8') !== '{ this is not json') throw new Error('corrupt file was rewritten');
+  if (!/not valid JSON/.test(out)) throw new Error('corruption was not reported to the operator');
+});
+
+check('--dry-run writes nothing', () => {
+  const root = tempRoot();
+  const out = runInit(['--root', root, '--dry-run']);
+  if (fs.existsSync(path.join(root, 'workspace'))) throw new Error('dry run created the workspace');
+  if (!/would create/.test(out)) throw new Error('dry run did not report planned writes');
+});
+
+check('refuses to scaffold at a filesystem root', () => {
+  let refused = false;
+  try {
+    runInit(['--root', '/']);
+  } catch (err) {
+    refused = err.status === 1;
+  }
+  if (!refused) throw new Error('a filesystem root was accepted as an install target');
+});
+
+check('--help does not touch the filesystem', () => {
+  const out = runInit(['--help']);
+  if (!/--migrate/.test(out)) throw new Error('help text is missing options');
+});
+
+/* ------------------------------------------------------------------ */
 section('html: zero cdn and asset resolution');
 
 const HTML_FILES = ['docs/schedule.html', 'templates/operator-composer.html'];
@@ -661,9 +825,18 @@ check('/workspace/ is git-ignored', () => {
   if (!/^\/workspace\/$/m.test(ignore)) throw new Error('/workspace/ is not ignored');
 });
 
-check('no workspace state is committed to the kit', () => {
-  if (exists('workspace')) {
-    throw new Error('workspace/ exists in the repo — it must be created locally only');
+check('git ignores workspace/, so user state cannot be committed by accident', () => {
+  /*
+   * Probe a file *inside* the directory. `git check-ignore workspace` fails
+   * when the directory does not exist yet, because git treats a nonexistent
+   * path as a file and `.gitignore` matches `/workspace/` only as a directory.
+   */
+  try {
+    execFileSync('git', ['check-ignore', '-q', 'workspace/ops-profile.json'], { cwd: ROOT, stdio: 'ignore' });
+  } catch (err) {
+    /* git missing, or not a repository: this specific check cannot run here. */
+    if (err && (err.code === 'ENOENT' || err.status === 128)) return;
+    throw new Error('git does not ignore paths inside workspace/');
   }
 });
 
@@ -674,6 +847,14 @@ check('todo.md does not claim unverified work', () => {
 });
 
 /* ------------------------------------------------------------------ */
+for (const dir of tempRoots) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    /* temp cleanup must never fail the suite */
+  }
+}
+
 const total = passed + failures.length;
 console.log('');
 console.log('  amc-agent-kit · verify');

@@ -25,7 +25,10 @@ Every skill begins with the Step-0 checks in `AGENTS.md` §2 and ends by appendi
 **Preconditions.** Repo root opened with write access.
 
 **Steps.**
-1. Ask, in one pass, and keep it short (this is a 2-minute interview, not a form):
+1. **Scaffold mechanically first.** Run `node tools/init-workspace.mjs` (or `npm run setup`). It creates `workspace/` and every state file from the templates, and it is idempotent: it never overwrites an existing file.
+   Never hand-write `ops-profile.json`. The role lock in `AGENTS.md` §3 reads `role` from that file, so a hand-rolled profile with a typo silently disables the lock — which is the exact failure this kit exists to prevent. If the command exits non-zero, stop and report it; do not "just create the files".
+   If Node is unavailable in the harness, say so plainly and stop. Hand-creating the workspace is a degraded mode that must be the user's explicit choice, because it is how the role lock silently breaks.
+2. Ask, in one pass, and keep it short (this is a 2-minute interview, not a form):
    * Role: `LENDER_PROCESSOR` or `AMC_COORDINATOR`. Explain the difference in one sentence each, and that this choice locks bidding.
    * Name, work email, optional send-as address, desk timezone.
    * Business hours + working days. Default 08:00–18:00 local, weekdays.
@@ -33,12 +36,11 @@ Every skill begins with the Step-0 checks in `AGENTS.md` §2 and ends by appendi
    * Approval mode: `approve_each` (default) or `auto_within_limits`.
    * Notification routing: where `on_start` / `on_stuck` / `on_finished` land. Default `action-queue` (local file). Never invent a channel.
    * Whether an appraiser panel file exists. If yes, read it into `workspace/panel.json`.
-2. Copy `templates/ops-profile.template.json` → `workspace/ops-profile.json`, fill values, keep `dry_run: true` regardless of what the user says. Tell them why in one line: the first sweep should be readable before it is sendable.
-3. If `AMC_COORDINATOR`, also seed `workspace/bids.json` from its template.
-4. Create the remaining scaffolding if absent: `orders/active/`, `orders/archive/`, `logs/`, `action-queue.md`, `do-not-contact.json` (`{"contacts": []}`), `jobs.json`.
+3. Write the answers into `workspace/ops-profile.json` — edit values only, keep the scaffolded shape. Leave `dry_run: true` regardless of what the user says, and tell them why in one line: the first sweep should be readable before it is sendable.
+4. If the user has an appraiser panel, populate `workspace/panel.json`. If not, leave `appraisers: []`: an empty panel is honest, a made-up one silently narrows who can be asked to bid.
 5. Print a 5-line summary of what was configured and the single next command (`/train`).
 
-**Verify mode.** `/setup verify` re-reads the existing profile, adds keys introduced by a newer kit version with defaults, and **never** overwrites a value the user set. Report which keys were added.
+**Verify mode.** `/setup verify` runs `node tools/init-workspace.mjs --migrate`. It adds fields a newer kit version introduced, with defaults, and **never** overwrites a value the user set. Report exactly which keys were added and confirm nothing else changed. Do not run it in place of a real `/setup` on a fresh install — it explicitly refuses to invent a role.
 
 **Outputs.** `workspace/ops-profile.json`, scaffolding, one audit line.
 
