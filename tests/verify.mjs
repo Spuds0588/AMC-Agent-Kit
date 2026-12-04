@@ -1,0 +1,696 @@
+#!/usr/bin/env node
+/*
+ * tests/verify.mjs — dependency-free verification for amc-agent-kit
+ *
+ *   node tests/verify.mjs
+ *
+ * What this proves, and what it deliberately does not:
+ *   - every JSON template parses and carries the keys the skills depend on
+ *   - no template ships a real-looking email, phone number, or AIR-toxic field
+ *   - the AIR field guard actually throws (the guardrail is in code, not prose)
+ *   - the schedule-link codec round-trips and rejects unknown/forbidden keys
+ *   - the DOM extractors parse a synthetic table and never read a password field
+ *   - the HTML pages are genuinely zero-CDN and every local asset resolves
+ *   - every relative Markdown link resolves
+ *   - /workspace/ is git-ignored
+ *
+ * It cannot test a real AMC portal. Nothing here replaces /train against a
+ * live portal; see README "Honest limitations".
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+let passed = 0;
+const failures = [];
+const sectionTotals = {};
+
+let currentSection = 'general';
+
+function section(name) {
+  currentSection = name;
+  if (!sectionTotals[name]) sectionTotals[name] = 0;
+}
+
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    sectionTotals[currentSection] += 1;
+  } catch (err) {
+    failures.push({ section: currentSection, name, message: err && err.message ? err.message : String(err) });
+  }
+}
+
+function read(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+function exists(rel) {
+  return fs.existsSync(path.join(ROOT, rel));
+}
+
+function loadScript(rel) {
+  const source = read(rel);
+  const sandbox = { console: { log() {} }, module: { exports: {} } };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: rel });
+  return sandbox;
+}
+
+function json(rel) {
+  return JSON.parse(read(rel));
+}
+
+/* ------------------------------------------------------------------ */
+section('manifest');
+
+const MANIFEST = [
+  'README.md',
+  'AGENTS.md',
+  'SKILLS.md',
+  'TOOLS.md',
+  'todo.md',
+  'history.md',
+  '.gitignore',
+  'package.json',
+  'portals/train-my-portal.md',
+  'portals/portal-playbook.template.md',
+  'tools/dom-extractors.js',
+  'templates/ops-profile.template.json',
+  'templates/order-state.template.json',
+  'templates/bids.template.json',
+  'templates/jobs.template.json',
+  'templates/outreach-scripts.md',
+  'templates/operator-composer.html',
+  'docs/schedule.html',
+  'vendor/maillayer.js',
+  'tests/verify.mjs'
+];
+
+for (const rel of MANIFEST) {
+  check(`exists: ${rel}`, () => {
+    if (!exists(rel)) throw new Error('missing file');
+  });
+}
+
+check('package.json declares the test script', () => {
+  const pkg = json('package.json');
+  if (pkg.scripts?.test !== 'node tests/verify.mjs') throw new Error('scripts.test is not wired');
+  if (pkg.version !== '0.1.0-experimental') throw new Error('version drifted from the release tag');
+});
+
+/* ------------------------------------------------------------------ */
+section('json templates');
+
+const REQUIRED_KEYS = {
+  'templates/ops-profile.template.json': [
+    'role', 'dry_run', 'operator', 'business_hours', 'nudge_policy', 'bidding', 'notifications', 'scheduling'
+  ],
+  'templates/order-state.template.json': [
+    'order_id', 'portal', 'property', 'access_contact', 'client', 'appraiser',
+    'stage', 'milestones', 'precheck', 'access_details', 'intent_log'
+  ],
+  'templates/bids.template.json': ['windows'],
+  'templates/jobs.template.json': ['runs', 'jobs', 'counters']
+};
+
+for (const [rel, keys] of Object.entries(REQUIRED_KEYS)) {
+  check(`parses and is shaped: ${rel}`, () => {
+    const doc = json(rel);
+    for (const key of keys) {
+      if (!(key in doc)) throw new Error(`missing key "${key}"`);
+    }
+  });
+}
+
+check('ops-profile ships with dry_run true', () => {
+  const doc = json('templates/ops-profile.template.json');
+  if (doc.dry_run !== true) throw new Error('dry_run must default to true');
+  if (!['LENDER_PROCESSOR', 'AMC_COORDINATOR'].includes(doc.role)) throw new Error('role default is not a valid mode');
+  if (doc.role !== 'LENDER_PROCESSOR') throw new Error('the restrictive role must be the default');
+});
+
+check('order-state carries the four scheduling milestones', () => {
+  const doc = json('templates/order-state.template.json');
+  for (const m of ['acceptance', 'proposal', 'confirmation', 'sync']) {
+    if (!doc.milestones[m]) throw new Error(`missing milestone "${m}"`);
+  }
+  if (!('confirmed_by_appraiser' in doc.milestones.confirmation)) throw new Error('confirmation must track both parties');
+  if (!('confirmed_by_access_contact' in doc.milestones.confirmation)) throw new Error('confirmation must track both parties');
+});
+
+check('order-state stores no AIR-toxic value fields', () => {
+  const raw = read('templates/order-state.template.json').toLowerCase();
+  for (const bad of ['"loan_amount"', '"purchase_price"', '"contract_price"', '"ltv"', '"estimated_value"']) {
+    if (raw.includes(bad)) throw new Error(`state file must not store ${bad}`);
+  }
+});
+
+check('jobs template uses the documented status vocabulary', () => {
+  const raw = read('templates/jobs.template.json');
+  for (const status of ['QUEUED', 'HANDED_OFF', 'COMPLETED', 'FAILED']) {
+    if (!raw.includes(status)) throw new Error(`missing status ${status}`);
+  }
+});
+
+check('bid recommendation starts pending human confirmation', () => {
+  const doc = json('templates/bids.template.json');
+  const status = doc.windows[0].recommendation.status;
+  if (status !== 'PENDING_COORDINATOR_CONFIRMATION') throw new Error(`recommendation status is ${status}`);
+  if (doc.windows[0].awarded_to !== null) throw new Error('a template must never ship a pre-awarded bid');
+});
+
+/* ------------------------------------------------------------------ */
+section('pii and air hygiene');
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const PHONE_RE = /\b\d{3}[-.\s)]?\d{3}[-.\s]\d{4}\b/g;
+const ALLOWED_DOMAIN = /@example\.(invalid|com)$/i;
+
+for (const rel of Object.keys(REQUIRED_KEYS)) {
+  check(`no real contact data in ${rel}`, () => {
+    const raw = read(rel);
+    const emails = (raw.match(EMAIL_RE) || []).filter((e) => !ALLOWED_DOMAIN.test(e));
+    if (emails.length) throw new Error(`email-like value: ${emails[0]}`);
+    const phones = raw.match(PHONE_RE) || [];
+    if (phones.length) throw new Error(`phone-like value: ${phones[0]}`);
+  });
+}
+
+check('portal playbook template contains no concrete addresses or codes', () => {
+  const raw = read('portals/portal-playbook.template.md');
+  const emails = (raw.match(EMAIL_RE) || []).filter((e) => !ALLOWED_DOMAIN.test(e));
+  if (emails.length) throw new Error(`email-like value: ${emails[0]}`);
+});
+
+/* ------------------------------------------------------------------ */
+section('maillayer: air guard');
+
+const mailCtx = loadScript('vendor/maillayer.js');
+const MAIL = mailCtx.MAILlayer;
+
+check('maillayer exposes its API', () => {
+  for (const fn of [
+    'guardAirFields', 'checkAirText', 'buildMailtoLink', 'buildSmsLink', 'buildWebmailLink',
+    'buildScheduleLink', 'buildScheduleHash', 'parseScheduleHash', 'buildReplyLinks', 'compose'
+  ]) {
+    if (typeof MAIL[fn] !== 'function') throw new Error(`missing ${fn}`);
+  }
+});
+
+check('AIR guard rejects loan_amount / value / contract_price / ltv', () => {
+  const cases = [{ loan_amount: 1 }, { value: 'x' }, { contract_price: 400000 }, { LTV: 0.8 }, { loanAmount: 2 }];
+  for (const obj of cases) {
+    let threw = false;
+    try {
+      MAIL.guardAirFields(obj);
+    } catch (err) {
+      threw = err.code === 'AIR_FIELD_BLOCKED';
+    }
+    if (!threw) throw new Error(`guard allowed ${Object.keys(obj)[0]}`);
+  }
+});
+
+check('AIR guard reaches nested objects', () => {
+  let threw = false;
+  try {
+    MAIL.guardAirFields({ payload: { meta: { purchase_price: 1 } } });
+  } catch (err) {
+    threw = err.code === 'AIR_FIELD_BLOCKED';
+  }
+  if (!threw) throw new Error('nested toxic field was allowed');
+});
+
+check('AIR guard allows ordinary operational keys', () => {
+  MAIL.guardAirFields({ orderId: 'ORD-1', address: '1 Main St', slots: ['a'], replyTo: 'x@example.invalid' });
+});
+
+check('checkAirText flags value language and clears neutral copy', () => {
+  const bad = MAIL.checkAirText('Please note the contract price and the LTV before you go.');
+  if (bad.ok) throw new Error('failed to flag value language');
+  if (!bad.hits.includes('contract price')) throw new Error(`hits were ${JSON.stringify(bad.hits)}`);
+  const good = MAIL.checkAirText('The appraiser can do Tuesday 10-12. Does that work?');
+  if (!good.ok) throw new Error(`false positive: ${JSON.stringify(good.hits)}`);
+});
+
+/* ------------------------------------------------------------------ */
+section('maillayer: links');
+
+check('mailto encodes subject and body', () => {
+  const url = MAIL.buildMailtoLink({ to: 'a@example.invalid', subject: '[AMC-1] Access', body: 'Hi there & thanks' });
+  if (!url.startsWith('mailto:')) throw new Error(url);
+  if (!url.includes('subject=%5BAMC-1%5D%20Access')) throw new Error('subject not encoded');
+  if (!url.includes('%26')) throw new Error('body ampersand not encoded');
+});
+
+check('sms link works with and without a recipient', () => {
+  const withTo = MAIL.buildSmsLink({ to: '(555) 010-0100', body: 'hi' });
+  if (!withTo.startsWith('sms:5550100100')) throw new Error(withTo);
+  const without = MAIL.buildSmsLink({ body: 'hi' });
+  if (!without.startsWith('sms:?&body=')) throw new Error(without);
+});
+
+check('normalizePhone strips formatting and keeps a leading plus', () => {
+  if (MAIL.normalizePhone('(555) 010-0100') !== '5550100100') throw new Error('formatting not stripped');
+  if (MAIL.normalizePhone('+1 555 010 0100') !== '+15550100100') throw new Error('plus not preserved');
+});
+
+check('schedule link round-trips', () => {
+  const slots = ['2026-12-08T10:00/2026-12-08T12:00', '2026-12-09T14:00/2026-12-09T16:00'];
+  const link = MAIL.buildScheduleLink({
+    base: 'https://example.invalid/docs/schedule.html',
+    orderId: 'ORD-1042',
+    address: '1841 Alder St',
+    slots,
+    replyTo: 'coord@example.invalid',
+    ts: 1765000000000
+  });
+  if (!link.startsWith('https://example.invalid/docs/schedule.html#')) throw new Error('fragment not used');
+  const parsed = MAIL.parseScheduleHash(link.split('#')[1]);
+  if (!parsed) throw new Error('parse returned null');
+  if (parsed.orderId !== 'ORD-1042') throw new Error(parsed.orderId);
+  if (parsed.address !== '1841 Alder St') throw new Error(parsed.address);
+  if (parsed.slots.length !== 2) throw new Error(`slots ${parsed.slots.length}`);
+  if (parsed.slots[0].start !== '2026-12-08T10:00') throw new Error('slot start drifted');
+  if (parsed.slots[1].end !== '2026-12-09T16:00') throw new Error('slot end drifted');
+  if (parsed.replyTo !== 'coord@example.invalid') throw new Error(parsed.replyTo);
+  if (parsed.ts !== 1765000000000) throw new Error(`ts ${parsed.ts}`);
+});
+
+check('schedule hash rejects keys outside the allowlist', () => {
+  let threw = false;
+  try {
+    MAIL.buildScheduleHash({ orderId: 'ORD-1', clientName: 'Smith' });
+  } catch (err) {
+    threw = /not an allowed schedule-link field/.test(err.message);
+  }
+  if (!threw) throw new Error('unknown key was accepted into a public fragment');
+});
+
+check('schedule hash enforces start/end windows', () => {
+  let threw = false;
+  try {
+    MAIL.buildScheduleHash({ orderId: 'ORD-1', slots: ['Tuesday afternoon'] });
+  } catch (err) {
+    threw = /expected "YYYY-MM-DDTHH:MM/.test(err.message);
+  }
+  if (!threw) throw new Error('a loose window was accepted as a slot');
+});
+
+check('a malformed or payload-less fragment yields null, not a crash', () => {
+  if (MAIL.parseScheduleHash('') !== null) throw new Error('empty fragment should be null');
+  if (MAIL.parseScheduleHash('#') !== null) throw new Error('bare hash should be null');
+  if (MAIL.parseScheduleHash('#a=1') !== null) throw new Error('fragment without an order should be null');
+});
+
+check('stale detection uses a 72h default', () => {
+  const now = Date.now();
+  if (MAIL.isStale(now - 10 * 3600 * 1000) !== false) throw new Error('fresh link flagged stale');
+  if (MAIL.isStale(now - 100 * 3600 * 1000) !== true) throw new Error('old link not flagged');
+});
+
+check('reply links carry the order tag', () => {
+  const links = MAIL.buildReplyLinks({
+    orderId: 'ORD-1042',
+    address: '1841 Alder St',
+    chosenSlot: '2026-12-08T10:00/2026-12-08T12:00',
+    replyTo: 'coord@example.invalid'
+  });
+  if (!links.text.includes('[AMC-ORD-1042]')) throw new Error('tag missing from reply body');
+  if (!links.mailto.startsWith('mailto:')) throw new Error('mailto missing');
+  if (!links.sms.startsWith('sms:')) throw new Error('sms missing');
+});
+
+/* ------------------------------------------------------------------ */
+section('maillayer: source safety');
+
+check('maillayer makes no network calls and stores nothing', () => {
+  const src = read('vendor/maillayer.js');
+  for (const banned of [/\bfetch\s*\(/, /XMLHttpRequest/, /localStorage/, /sessionStorage/, /document\.cookie/, /cdn\./]) {
+    if (banned.test(src)) throw new Error(`banned token ${banned}`);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+section('dom extractors');
+
+const domCtx = loadScript('tools/dom-extractors.js');
+const EX = domCtx.AMCKitExtractors;
+
+const cell = (text) => ({ textContent: text, innerText: text });
+const row = (...texts) => ({ cells: texts.map(cell) });
+const makeTable = (rows) => ({ rows });
+
+check('tableToJson maps headers to slugged keys and drops blank rows', () => {
+  const rows = EX.tableToJson(
+    makeTable([
+      row('Order #', 'Property Address', 'Status'),
+      row('ORD-1042', '1841 Alder St', 'Active'),
+      row('', '', ''),
+      row('ORD-1043', '22 Birch Rd', 'On Hold')
+    ]),
+    { headerRow: true }
+  );
+  if (rows.length !== 2) throw new Error(`expected 2 rows, got ${rows.length}`);
+  if (rows[0].order_id !== 'ORD-1042') throw new Error(`keys: ${Object.keys(rows[0])}`);
+  if (rows[1].property_address !== '22 Birch Rd') throw new Error(rows[1].property_address);
+});
+
+check('tableToJson honours maxRows and canonical column names', () => {
+  const rows = EX.tableToJson(
+    makeTable([row('A', 'B'), row('1', '2'), row('3', '4'), row('5', '6')]),
+    { headerRow: true, maxRows: 2, columns: ['order_id', 'address'] }
+  );
+  if (rows.length !== 2) throw new Error(`maxRows ignored: ${rows.length}`);
+  if (!('order_id' in rows[0])) throw new Error('columns override ignored');
+});
+
+check('tableToJson degrades safely on a non-table', () => {
+  if (EX.tableToJson(null).length !== 0) throw new Error('null table should yield []');
+  if (EX.tableToJson({}).length !== 0) throw new Error('table without rows should yield []');
+});
+
+check('pick narrows to requested columns', () => {
+  const slim = EX.pick([{ order_id: 'a', address: 'b', noise: 'c' }], ['order_id', 'address']);
+  if ('noise' in slim[0]) throw new Error('pick leaked a column');
+  if (slim[0].order_id !== 'a') throw new Error('pick dropped a column');
+});
+
+function fieldEl({ tag = 'input', type = 'text', name = '', id = '', value = '', label = '', checked = false }) {
+  return {
+    tagName: tag,
+    name,
+    id,
+    value,
+    checked,
+    disabled: false,
+    readOnly: false,
+    labels: label ? [{ textContent: label }] : [],
+    getAttribute(key) {
+      if (key === 'type') return type;
+      return null;
+    }
+  };
+}
+
+const formScope = {
+  querySelectorAll() {
+    return [
+      fieldEl({ name: 'txtInspectionDate', id: 'date1', value: '12/08/2026', label: 'Inspection Date' }),
+      fieldEl({ type: 'password', name: 'pwField', value: 'hunter2-secret' }),
+      fieldEl({ type: 'hidden', name: '__VIEWSTATE', value: 'opaque-token' }),
+      fieldEl({ tag: 'textarea', name: 'accessNotes', value: 'Lockbox by the gate', label: 'Access Instructions' }),
+      fieldEl({ tag: 'select', name: 'statusSelect', value: 'Active', label: 'Status' }),
+      fieldEl({ type: 'checkbox', name: 'confirmBox', checked: true, label: 'Confirmation sent' })
+    ];
+  }
+};
+
+check('snapshotFormFields reads labels and values', () => {
+  const fields = EX.snapshotFormFields(formScope);
+  if (fields.length !== 4) throw new Error(`expected 4 fields, got ${fields.length}`);
+  const dateField = fields.find((f) => f.name === 'txtInspectionDate');
+  if (!dateField) throw new Error('date field missing');
+  if (dateField.label !== 'Inspection Date') throw new Error(dateField.label);
+  const notes = fields.find((f) => f.name === 'accessNotes');
+  if (!notes || notes.value !== 'Lockbox by the gate') throw new Error('textarea value missing');
+});
+
+check('snapshotFormFields never reads a password or hidden field', () => {
+  const fields = EX.snapshotFormFields(formScope);
+  const serialized = JSON.stringify(fields);
+  if (serialized.includes('hunter2-secret')) throw new Error('password value leaked into the snapshot');
+  if (fields.some((f) => f.name === 'pwField')) throw new Error('password field present');
+  if (fields.some((f) => f.name === '__VIEWSTATE')) throw new Error('hidden field present');
+});
+
+check('snapshotFormFields handles a missing scope', () => {
+  if (EX.snapshotFormFields({}).length !== 0) throw new Error('should return [] without querySelectorAll');
+});
+
+const orderRows = [
+  { order_id: 'ORD-1042', address: '1841 Alder St', status: 'Active' },
+  { order_id: 'ORD-1043', address: '22 Birch Rd', status: 'On Hold' },
+  { order_id: 'ORD-1044', address: '1841 Alder St Unit 2', status: 'Active' }
+];
+
+check('findOrderRow matches by normalized order id', () => {
+  const hit = EX.findOrderRow(orderRows, { orderId: 'ord 1042' });
+  if (!hit || hit.order_id !== 'ORD-1042') throw new Error('id match failed');
+});
+
+check('findOrderRow matches by address when the id is unknown', () => {
+  const hit = EX.findOrderRow(orderRows, { address: '22 birch rd.' });
+  if (!hit || hit.order_id !== 'ORD-1043') throw new Error('address match failed');
+});
+
+check('findOrderRow refuses to guess on ambiguous addresses', () => {
+  const rows = [
+    { order_id: 'A1', address: '1841 Alder St' },
+    { order_id: 'A2', address: '1841 Alder St' }
+  ];
+  if (EX.findOrderRow(rows, { address: '1841 Alder St' }) !== null) throw new Error('ambiguous match was resolved by guessing');
+});
+
+check('findOrderRow is exact on the house number', () => {
+  const rows = [{ order_id: 'A1', address: '1842 Alder St' }];
+  if (EX.findOrderRow(rows, { address: '1841 Alder St' }) !== null) throw new Error('house number was treated fuzzily');
+});
+
+check('findOrderRow returns null for no match', () => {
+  if (EX.findOrderRow(orderRows, { orderId: 'ORD-9999' }) !== null) throw new Error('phantom match');
+  if (EX.findOrderRow([], {}) !== null) throw new Error('empty input produced a row');
+});
+
+check('normalizeAddress folds case, punctuation and unit designators', () => {
+  const a = EX.normalizeAddress('1841  Alder St.');
+  const b = EX.normalizeAddress('1841 alder st');
+  if (a !== b) throw new Error(`${a} !== ${b}`);
+  if (EX.houseNumber('1841 Alder St') !== '1841') throw new Error('house number extraction failed');
+});
+
+check('diffFields separates changed, unchanged and missing', () => {
+  const snapshot = EX.snapshotFormFields(formScope);
+  const diff = EX.diffFields(snapshot, {
+    txtInspectionDate: '12/09/2026',
+    accessNotes: 'Lockbox by the gate',
+    notAField: 'x'
+  });
+  if (diff.changed.length !== 1) throw new Error(`changed=${diff.changed.length}`);
+  if (diff.changed[0].from !== '12/08/2026') throw new Error('from value wrong');
+  if (diff.unchanged.length !== 1) throw new Error(`unchanged=${diff.unchanged.length}`);
+  if (diff.missing.length !== 1) throw new Error(`missing=${diff.missing.length}`);
+});
+
+check('extractors are read-only by construction', () => {
+  const src = read('tools/dom-extractors.js');
+  for (const banned of [/\.click\s*\(/, /\.submit\s*\(/, /\.value\s*=(?!\s*=)/, /dispatchEvent/, /fetch\s*\(/, /XMLHttpRequest/]) {
+    if (banned.test(src)) throw new Error(`mutation token present: ${banned}`);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+section('html: zero cdn and asset resolution');
+
+const HTML_FILES = ['docs/schedule.html', 'templates/operator-composer.html'];
+
+for (const rel of HTML_FILES) {
+  check(`${rel} has no remote assets`, () => {
+    const raw = read(rel);
+    const attrs = raw.match(/(?:src|href)\s*=\s*"([^"]*)"/g) || [];
+    for (const attr of attrs) {
+      const value = attr.replace(/^.*?=\s*"/, '').replace(/"$/, '');
+      if (/^https?:\/\//i.test(value)) throw new Error(`remote asset: ${value}`);
+      if (/^\/\//.test(value)) throw new Error(`protocol-relative asset: ${value}`);
+    }
+  });
+
+  check(`${rel} local references exist`, () => {
+    const raw = read(rel);
+    const dir = path.posix.dirname(rel);
+    const attrs = raw.match(/(?:src|href)\s*=\s*"([^"]*)"/g) || [];
+    for (const attr of attrs) {
+      const value = attr.replace(/^.*?=\s*"/, '').replace(/"$/, '');
+      if (!value) continue;
+      if (/^(#|mailto:|sms:|data:|https?:|\/\/)/i.test(value)) continue;
+      if (value.includes('${') || value.includes('{{')) continue;
+      const target = path.posix.normalize(path.posix.join(dir, value.split('#')[0].split('?')[0]));
+      if (!exists(target)) throw new Error(`unresolved asset: ${value}`);
+    }
+  });
+
+  check(`${rel} declares charset and viewport and stores nothing`, () => {
+    const raw = read(rel);
+    if (!/<meta charset="utf-8">/i.test(raw)) throw new Error('missing charset');
+    if (!/name="viewport"/i.test(raw)) throw new Error('missing viewport');
+    for (const banned of [/localStorage/, /sessionStorage/, /document\.cookie/, /fetch\s*\(/]) {
+      if (banned.test(raw)) throw new Error(`storage/network token: ${banned}`);
+    }
+  });
+}
+
+for (const rel of HTML_FILES) {
+  check(`${rel} inline scripts compile`, () => {
+    const raw = read(rel);
+    const blocks = [...raw.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+    if (!blocks.length) throw new Error('no inline script found — expected the page logic');
+    for (const block of blocks) {
+      try {
+        new vm.Script(block[1], { filename: `${rel}:inline` });
+      } catch (err) {
+        throw new Error(`syntax error in inline script: ${err.message}`);
+      }
+    }
+  });
+}
+
+check('schedule page loads the shared link module and no other script', () => {
+  const raw = read('docs/schedule.html');
+  const scripts = raw.match(/<script[^>]*src="[^"]*"/g) || [];
+  if (scripts.length !== 1) throw new Error(`expected 1 external script, found ${scripts.length}`);
+  if (!scripts[0].includes('../vendor/maillayer.js')) throw new Error('does not load the shared module');
+});
+
+check('schedule page honours the stale window and cannot exceed it silently', () => {
+  const raw = read('docs/schedule.html');
+  if (!/STALE_HOURS\s*=\s*72/.test(raw)) throw new Error('stale threshold is not 72h');
+  if (!/isStale/.test(raw)) throw new Error('stale check not wired');
+});
+
+/* ------------------------------------------------------------------ */
+section('markdown links');
+
+const MD_FILES = [
+  'README.md', 'AGENTS.md', 'SKILLS.md', 'TOOLS.md', 'todo.md', 'history.md',
+  'portals/train-my-portal.md', 'portals/portal-playbook.template.md', 'templates/outreach-scripts.md'
+];
+
+for (const rel of MD_FILES) {
+  check(`${rel}: relative links resolve`, () => {
+    const raw = read(rel).replace(/```[\s\S]*?```/g, '');
+    const links = raw.match(/\[[^\]]*\]\(([^)\s]+)\)/g) || [];
+    const dir = path.posix.dirname(rel);
+    for (const link of links) {
+      const target = link.replace(/^\[[^\]]*\]\(/, '').replace(/\)$/, '');
+      if (/^(https?:|mailto:|sms:|#|\/\/)/i.test(target)) continue;
+      if (target.includes('{{') || target.includes('{')) continue;
+      const clean = target.split('#')[0].split('?')[0];
+      if (!clean) continue;
+      const resolved = path.posix.normalize(path.posix.join(dir, clean));
+      if (!exists(resolved)) throw new Error(`broken link: ${target}`);
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+section('governance');
+
+const agents = read('AGENTS.md');
+
+check('AGENTS.md keeps its locked sections in order', () => {
+  const headings = [
+    '## 2. Step-0 Environment & Workspace Isolation',
+    '## 3. Appraiser Independence Requirements',
+    '## 4. Indirect Prompt Injection & Spoofing Defense',
+    '## 5. System of Record (SoR) & Portal Safety Rules',
+    '## 6. Operational State, Coordination & Data Hygiene'
+  ];
+  let last = -1;
+  for (const heading of headings) {
+    const at = agents.indexOf(heading);
+    if (at === -1) throw new Error(`missing heading: ${heading}`);
+    if (at < last) throw new Error(`heading out of order: ${heading}`);
+    last = at;
+  }
+});
+
+check('AGENTS.md states the immutability rule explicitly', () => {
+  if (!agents.includes('MUST NOT relax, bypass, or override')) throw new Error('immutability clause missing');
+  if (!agents.includes('12 CFR § 1026.42')) throw new Error('statutory citation missing');
+});
+
+check('AGENTS.md enumerates the AIR-toxic fields', () => {
+  for (const phrase of ['Purchase / contract price', 'Loan amount or LTV', 'Estimated, target, or prior appraised value']) {
+    if (!agents.includes(phrase)) throw new Error(`missing toxic field: ${phrase}`);
+  }
+});
+
+check('AGENTS.md enumerates the danger-zone controls', () => {
+  for (const control of ['Cancel Order', 'Reassign Appraiser', 'Approve Fee Increase', 'Extend Client Due Date']) {
+    if (!agents.includes(control)) throw new Error(`missing danger-zone control: ${control}`);
+  }
+});
+
+check('AGENTS.md requires both parties for a confirmation', () => {
+  if (!agents.includes('A window is not a date')) throw new Error('confirmation doctrine missing');
+  if (!agents.includes('confirm the same specific date/time')) throw new Error('both-party rule missing');
+});
+
+check('AGENTS.md defines the trace format and lifecycle', () => {
+  for (const token of ['START', 'STUCK', 'FINISHED', 'DRY_RUN', 'INTENT', 'SYNCED']) {
+    if (!agents.includes(token)) throw new Error(`missing lifecycle token: ${token}`);
+  }
+  if (!agents.includes('[AMC-KIT][')) throw new Error('log format missing');
+});
+
+check('README discloses the untested status', () => {
+  const readme = read('README.md');
+  if (!readme.includes('0.1.0-experimental')) throw new Error('version missing');
+  if (!/untested/i.test(readme)) throw new Error('untested disclosure missing');
+  if (!readme.includes('12 CFR § 1026.42')) throw new Error('AIR citation missing');
+});
+
+check('every skill has a contract and is listed in the README', () => {
+  const skills = ['/setup', '/train', '/sweep', '/dispatch', '/bids', '/chase', '/sync', '/escalate', '/report-issue', '/scrub-playbook'];
+  const skillDoc = read('SKILLS.md');
+  const readme = read('README.md');
+  for (const skill of skills) {
+    if (!skillDoc.includes(`## \`${skill}\``)) throw new Error(`SKILLS.md missing contract for ${skill}`);
+    if (!readme.includes(skill)) throw new Error(`README missing ${skill}`);
+  }
+});
+
+check('/workspace/ is git-ignored', () => {
+  const ignore = read('.gitignore');
+  if (!/^\/workspace\/$/m.test(ignore)) throw new Error('/workspace/ is not ignored');
+});
+
+check('no workspace state is committed to the kit', () => {
+  if (exists('workspace')) {
+    throw new Error('workspace/ exists in the repo — it must be created locally only');
+  }
+});
+
+check('todo.md does not claim unverified work', () => {
+  const todo = read('todo.md');
+  if (!todo.includes('GitHub Pages enabled')) throw new Error('Pages caveat missing');
+  if (!/cannot be done here/i.test(todo)) throw new Error('portal-training limitation missing');
+});
+
+/* ------------------------------------------------------------------ */
+const total = passed + failures.length;
+console.log('');
+console.log('  amc-agent-kit · verify');
+console.log('  ' + '-'.repeat(52));
+for (const [name, count] of Object.entries(sectionTotals)) {
+  console.log('  ' + name.padEnd(30) + String(count).padStart(4) + ' passed');
+}
+console.log('  ' + '-'.repeat(52));
+
+if (failures.length) {
+  console.log(`\n  ${failures.length} of ${total} checks FAILED\n`);
+  for (const failure of failures) {
+    console.log(`  ✗ [${failure.section}] ${failure.name}`);
+    console.log(`      ${failure.message}`);
+  }
+  console.log('');
+  process.exit(1);
+}
+
+console.log(`\n  ${passed} of ${total} checks passed.\n`);

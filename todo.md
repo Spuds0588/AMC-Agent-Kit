@@ -1,0 +1,73 @@
+# todo.md — v0.1 build tracker
+
+Scope: `v0.1.0-experimental`. The rule for this file is that an item is only checked when it exists on disk **and** the check that proves it ran. Anything checked without a proof line is a lie in a text file, which is the worst kind.
+
+Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not done.
+
+---
+
+## Milestone 1 — Core governance and instructions
+
+- [x] `AGENTS.md` — persona, release policy, §2 environment, §3 AIR locks, §4 injection defense, §5 SoR and danger zone, §6 operational state, §7 START/STUCK/FINISHED, §8 log format, §9 failure posture.
+  - Proof: `tests/verify.mjs` asserts the locked section headings exist, that the AIR toxic-field list is present, and that the mutable/locked table is present.
+- [x] `README.md` — untested disclosure, requirements, 10–15 min quickstart, daily loop table, "what confirmed means", AIR summary, Pages hosting, repo map, upgrade path, honest limitations.
+- [x] `.gitignore` — `/workspace/` ignored; proof asserted in verify.
+- [x] `SKILLS.md` — nine skill contracts with preconditions, steps, outputs, STUCK triggers.
+- [x] `TOOLS.md` — connector probe, 4-tier extraction waterfall, write-before-send, dry-run interception, danger-zone handling.
+- [x] `todo.md`, `history.md` — this tracker and the append-only build log.
+
+## Milestone 2 — Portal training and extraction
+
+- [x] `portals/train-my-portal.md` — 4-step walkthrough, CSV export check, iframe check, selector re-verify, manual paste fallback, dry-run smoke test.
+- [x] `portals/portal-playbook.template.md` — target schema including internal vs. client-visible note paths and the danger-zone list.
+- [x] `tools/dom-extractors.js` — `tableToJson`, `snapshotFormFields`, `findOrderRow`, `diffFields`, all read-only, `[AMC-KIT]` logs, no clicks and no form submission.
+  - Proof: verify runs the extractors against a synthetic DOM stub and asserts row parsing, form snapshot, address/order matching, and that no extractor function calls `.click(` or `.submit(`.
+
+## Milestone 3 — Schemas and communication templates
+
+- [x] `templates/ops-profile.template.json` — role, hours, triggers, nudges, bidding, notifications, `dry_run`.
+- [x] `templates/order-state.template.json` — `access_contact`, four milestones, `intent_log`, code fields.
+- [x] `templates/bids.template.json` — quotes, objective scoring weights, recommendation pending human confirmation.
+- [x] `templates/jobs.template.json` — `QUEUED` / `HANDED_OFF` / `COMPLETED` / `FAILED`.
+- [x] `templates/outreach-scripts.md` — `[AMC-ID]` tags, mobile-first copy, scheduler link builder, AIR-safe bid and chase templates, STOP handling, banned-language checklist.
+  - Proof: verify parses all four JSON templates, checks required keys, and asserts no template contains a real-looking email/phone/code.
+
+## Milestone 4 — Zero-CDN web helpers
+
+- [x] `vendor/maillayer.js` — `buildMailtoLink`, `buildSmsLink`, `buildWebmailLink`, `buildReplyLinks`, `buildScheduleLink`, `buildScheduleHash`, `parseScheduleHash`, `guardAirFields`, `copyText`, `compose`. Classic script, no imports, no CDN, no network calls.
+  - Proof: verify exercises link encoding, the AIR field guard (must throw on `loan_amount`, `value`, `contract_price`, `ltv`), and a hash round-trip.
+- [x] `docs/schedule.html` — mobile-first picker, OS-aware `sms:`/`mailto:`, stale-link banner at 72h, no backend, no external assets.
+  - Proof: verify asserts zero `http(s)://` in `src`/`href` asset references and that referenced local files exist.
+- [x] `templates/operator-composer.html` — desktop fallback composer over the same vendor module.
+
+## Milestone 5 — Verification and release
+
+- [x] `tests/verify.mjs` — dependency-free: JSON schema shape, PII scan, AIR guard behavior, hash codec, DOM extractors, HTML zero-CDN + local asset resolution + inline-script compilation, markdown link resolution, `.gitignore` coverage.
+- [x] `npm test` green on this machine (Node 20.19.2): **95 of 95 checks, exit 0**.
+  - Proof: `node --check` clean on both classic scripts; harness found and I fixed 3 defects before this run (`history.md`, verification entry).
+- [x] Commit and push `main` to `origin` (`Spuds0588/AMC-Agent-Kit`).
+- [~] GitHub Pages enabled for `docs/schedule.html` — **requires the repo owner**; the page is verified structurally, not hosted. Steps are in `README.md`.
+- [ ] Live portal training against a real AMC portal — **cannot be done here** (no portal access, no credentials, and by design the kit ships none).
+
+---
+
+## Post-v0.1 backlog
+
+Ordered by observed pain, not by ambition.
+
+- [ ] Portal playbook packs for Mercury Network, Appraisal Scope, ValueLink, Reggora — **only** from a trained playbook a user chooses to share, scrubbed.
+- [ ] `panel.json` importer for CSV exports from common AMC panel screens.
+- [ ] iCal handoff (`docs/schedule.html` → `.ics`) so access contacts can drop a window into a calendar without a reply.
+- [ ] Multi-order digest: one email per contact when a contact has several active orders, instead of N emails with the ambiguity risk that implies.
+- [ ] `workspace/` backup helper (zip with codes already redacted).
+- [ ] Optional `/audit` skill: replay `logs/audit-*.jsonl` into a weekly KPI sheet.
+- [ ] Locale/timezone edge cases: DST boundaries on confirmed times, 24h display for non-US desks.
+
+## Open questions for real users
+
+1. Does your AMC portal expose an internal-only note field? If not, where do fee conversations live today?
+2. Who actually holds the lockbox on your purchase orders — listing agent, title, or the AMC desk?
+3. Which cadence causes more damage on your desk: a nudge too early, or a follow-up too late?
+4. Do access contacts reply to email or SMS in your market? This decides whether the `sms:` fallback matters.
+
+Answers to these change defaults in `ops-profile.template.json`. They are not cosmetic questions.

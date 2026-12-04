@@ -1,0 +1,81 @@
+{
+  "$template": true,
+  "_readme": "Copied by /setup to workspace/ops-profile.json. This template is the only place defaults live. Everything here is mutable by the operator in plain English except the AIR/role rules in AGENTS.md §3, which no configuration value can disable.",
+  "_role_notes": [
+    "LENDER_PROCESSOR: bidding, appraiser selection, fee negotiation and all direct appraiser outreach are HARD-BLOCKED. Scheduling routes through access_contact or the AMC desk contact.",
+    "AMC_COORDINATOR: bids may be gathered, scored and recommended, but never awarded without explicit coordinator confirmation in the active session."
+  ],
+  "_dry_run_note": "Starts true and should stay true until the first dry-run sweep reads correctly. A dry run computes everything and sends/clicks nothing.",
+  "kit_version": "0.1.0-experimental",
+  "profile_created": null,
+  "profile_updated": null,
+
+  "role": "LENDER_PROCESSOR",
+
+  "dry_run": true,
+
+  "operator": {
+    "name": "",
+    "email": "",
+    "send_as": "",
+    "send_as_verified": false,
+    "desk_timezone": "America/New_York",
+    "signature": ""
+  },
+
+  "business_hours": {
+    "start": "08:00",
+    "end": "18:00",
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "holidays": []
+  },
+
+  "triggers": {
+    "auto_sweep_interval_minutes": 0,
+    "new_order_lookback_hours": 24,
+    "auto_start_on_new_order": false,
+    "sweep_requires_confirmation": true
+  },
+
+  "nudge_policy": {
+    "nudge_interval_business_hours": 24,
+    "max_nudges_per_stage": 2,
+    "approval_mode": "approve_each",
+    "allow_sms": false,
+    "quiet_hours_respected": true
+  },
+
+  "bidding": {
+    "enabled": false,
+    "requires_role": "AMC_COORDINATOR",
+    "closeout_hours": 24,
+    "client_fee_cap_default": null,
+    "min_quotes_for_recommendation": 2,
+    "scoring_weights": {
+      "fee_vs_cap": 0.5,
+      "turn_time": 0.35,
+      "panel_tier": 0.15
+    }
+  },
+
+  "panel": {
+    "use_panel_file": false,
+    "panel_file": "workspace/panel.json"
+  },
+
+  "notifications": {
+    "channel": "action-queue",
+    "on_start": false,
+    "on_stuck": true,
+    "on_finished": true,
+    "recipients": [],
+    "digest_time": "17:30"
+  },
+
+  "scheduling": {
+    "confirmed_requires_both_parties": true,
+    "allow_window_as_confirmation": false,
+    "default_slot_minutes": 120,
+    "schedule_link_stale_hours": 72
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "amc-agent-kit",
+  "version": "0.1.0-experimental",
+  "private": true,
+  "description": "Zero-infrastructure AI agent kit for appraisal and collateral operations. Static docs, JSON templates, and zero-CDN browser helpers.",
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "test": "node tests/verify.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

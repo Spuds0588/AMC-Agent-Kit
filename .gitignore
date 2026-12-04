@@ -1,0 +1,15 @@
+# User-owned operational state. Never commit, never upgrade over, never share.
+/workspace/
+
+# Local scratch
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Editor
+.vscode/
+.idea/
+
+# Harness
+.freebuff/

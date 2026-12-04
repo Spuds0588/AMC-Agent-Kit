@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pick an access window</title>
+<!--
+  amc-agent-kit v0.1.0-experimental — docs/schedule.html
+  Zero backend. Zero CDN. Zero storage. The entire payload lives in the URL
+  fragment, which a browser never transmits to the server. Nothing on this page
+  is logged, saved, or sent anywhere; the reply buttons only open the phone's
+  own messaging/mail app with text pre-filled.
+
+  Link builder: vendor/maillayer.js -> buildScheduleLink()
+  GitHub Pages must serve the repository ROOT, not /docs, so that
+  ../vendor/maillayer.js resolves. See README.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #16181d;
+    --muted: #5d6470;
+    --line: #e3e6eb;
+    --accent: #1f5f4f;
+    --accent-ink: #ffffff;
+    --warn-bg: #fff4e0;
+    --warn-line: #e8b95c;
+    --warn-ink: #6b4a06;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215;
+      --card: #191c21;
+      --ink: #eef1f5;
+      --muted: #a4acb9;
+      --line: #2a2f37;
+      --accent: #57b79b;
+      --accent-ink: #06231c;
+      --warn-bg: #2a2213;
+      --warn-line: #6b5320;
+      --warn-ink: #f0d49a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 16px 48px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 1.25rem; line-height: 1.3; margin: 4px 0 6px; }
+  .eyebrow { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .address { color: var(--muted); margin: 0 0 18px; font-size: .95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 0 0 14px; }
+  .slot {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 16px; margin: 0 0 10px; color: inherit; font: inherit;
+  }
+  .slot:hover { border-color: var(--accent); }
+  .slot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .slot .day { font-weight: 650; display: block; }
+  .slot .time { color: var(--muted); font-size: .92rem; display: block; margin-top: 2px; }
+  .slot .pick { float: right; color: var(--accent); font-weight: 600; font-size: .88rem; }
+  .btn {
+    display: block; width: 100%; padding: 14px 16px; margin: 0 0 10px;
+    border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent);
+    color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; text-align: center;
+    text-decoration: none;
+  }
+  .btn.secondary { background: transparent; color: var(--accent); }
+  .warn {
+    background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink);
+    border-radius: var(--radius); padding: 12px 14px; margin: 0 0 14px; font-size: .92rem;
+  }
+  .muted { color: var(--muted); font-size: .88rem; }
+  pre.reply {
+    white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 0 0 12px;
+  }
+  footer { margin-top: 22px; color: var(--muted); font-size: .8rem; text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Appraisal access</p>
+  <h1>Pick the window that works</h1>
+  <p class="address" id="address"></p>
+
+  <div id="stale" class="warn" hidden>
+    This link is more than <span id="staleHours">72</span> hours old. The windows below may already be taken — reply and we will re-coordinate.
+  </div>
+  <div id="broken" class="warn" hidden>
+    This link is incomplete. Ask for a fresh one, or reply to the message it came from.
+  </div>
+
+  <div id="slots"></div>
+
+  <div id="replyPanel" hidden>
+    <div class="card">
+      <p style="margin:0 0 10px;font-weight:650" id="chosenLabel"></p>
+      <p class="muted" style="margin:0 0 12px">Tap one: your phone's own app opens with the reply written. Nothing is sent by this page.</p>
+      <a class="btn" id="smsBtn" href="#">Text this reply</a>
+      <a class="btn secondary" id="mailBtn" href="#">Email this reply</a>
+      <button class="btn secondary" id="copyBtn" type="button">Copy the reply</button>
+      <pre class="reply" id="replyText"></pre>
+    </div>
+  </div>
+
+  <div id="nonePanel" hidden>
+    <div class="card">
+      <p style="margin:0 0 10px;font-weight:650">None of these work?</p>
+      <a class="btn secondary" id="noneBtn" href="#">Ask for other times</a>
+    </div>
+  </div>
+
+  <footer>Sent with amc-agent-kit · no tracking, no cookies, nothing stored</footer>
+</main>
+
+<script src="../vendor/maillayer.js"></script>
+<script>
+(function () {
+  'use strict';
+  var STALE_HOURS = 72;
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  var payload = null;
+  try {
+    payload = MAILlayer.parseScheduleHash(window.location.hash);
+  } catch (err) {
+    payload = null;
+  }
+
+  var el = function (id) { return document.getElementById(id); };
+
+  if (!payload) {
+    el('broken').hidden = false;
+    el('address').textContent = '';
+    return;
+  }
+
+  el('address').textContent = payload.address ? payload.address : 'Order ' + payload.orderId;
+  document.title = 'Pick an access window' + (payload.address ? ' — ' + payload.address : '');
+
+  if (MAILlayer.isStale(payload.ts, STALE_HOURS)) {
+    el('stale').hidden = false;
+    el('staleHours').textContent = String(STALE_HOURS);
+  }
+
+  var valid = (payload.slots || []).filter(function (s) { return s && !s.invalid && s.end; });
+  if (!valid.length) {
+    el('broken').hidden = false;
+    return;
+  }
+
+  /* Format from the literal ISO parts: no timezone conversion, so the window
+   * the coordinator wrote is the window the contact sees. */
+  function parts(iso) {
+    var datePart = iso.slice(0, 10).split('-');
+    var timePart = iso.slice(11, 16).split(':');
+    var y = Number(datePart[0]), m = Number(datePart[1]) - 1, d = Number(datePart[2]);
+    var weekday = DAYS[new Date(Date.UTC(y, m, d)).getUTCDay()];
+    return {
+      day: weekday + ', ' + MONTHS[m] + ' ' + d,
+      time: clock(Number(timePart[0]), Number(timePart[1]))
+    };
+  }
+
+  function clock(h, m) {
+    var suffix = h >= 12 ? 'PM' : 'AM';
+    var hour = h % 12; if (hour === 0) hour = 12;
+    return hour + ':' + (m < 10 ? '0' + m : m) + ' ' + suffix;
+  }
+
+  var selected = null;
+
+  function render() {
+    var wrap = el('slots');
+    wrap.textContent = '';
+    valid.forEach(function (slot, index) {
+      var start = parts(slot.start);
+      var end = parts(slot.end);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot';
+      btn.setAttribute('aria-pressed', selected === index ? 'true' : 'false');
+      btn.innerHTML =
+        '<span class="pick">Select</span>' +
+        '<span class="day"></span>' +
+        '<span class="time"></span>';
+      btn.querySelector('.day').textContent = start.day;
+      btn.querySelector('.time').textContent = start.time + ' – ' + end.time;
+      btn.addEventListener('click', function () {
+        selected = index;
+        render();
+        showReply(slot);
+      });
+      wrap.appendChild(btn);
+    });
+    el('nonePanel').hidden = false;
+  }
+
+  function showReply(slot) {
+    var start = parts(slot.start);
+    var end = parts(slot.end);
+    el('chosenLabel').textContent = 'Selected: ' + start.day + ', ' + start.time + ' – ' + end.time;
+
+    var links;
+    try {
+      links = MAILlayer.buildReplyLinks({
+        orderId: payload.orderId,
+        address: payload.address,
+        chosenSlot: slot.start + '/' + slot.end,
+        replyTo: payload.replyTo || '',
+        replyPhone: ''
+      });
+    } catch (err) {
+      el('broken').hidden = false;
+      return;
+    }
+
+    el('replyText').textContent = links.text;
+    el('smsBtn').href = links.sms;
+    if (links.mailto) {
+      el('mailBtn').href = links.mailto;
+      el('mailBtn').hidden = false;
+    } else {
+      el('mailBtn').hidden = true;
+    }
+    el('replyPanel').hidden = false;
+    el('replyPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  el('copyBtn').addEventListener('click', function () {
+    var text = el('replyText').textContent;
+    MAILlayer.copyText(text).then(function (ok) {
+      el('copyBtn').textContent = ok ? 'Copied' : 'Copy failed — select the text above';
+      setTimeout(function () { el('copyBtn').textContent = 'Copy the reply'; }, 2500);
+    });
+  });
+
+  var noneBody = '[AMC-' + payload.orderId + ']\n\nNone of the offered windows work for me. ' +
+    'Can you send two or three other options?\n';
+  if (payload.replyTo) {
+    el('noneBtn').href = 'mailto:' + encodeURIComponent(payload.replyTo) +
+      '?subject=' + encodeURIComponent('[AMC-' + payload.orderId + '] Other times requested') +
+      '&body=' + encodeURIComponent(noneBody);
+  } else {
+    el('noneBtn').href = 'sms:?&body=' + encodeURIComponent(noneBody);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

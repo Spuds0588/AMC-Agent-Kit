@@ -1,0 +1,122 @@
+{
+  "$template": true,
+  "_readme": "One file per active order: workspace/orders/active/<order_id>.json. Copied from this template by /setup or /sweep. Archive to workspace/orders/archive/YYYY-MM/ with lockbox_code and gate_code replaced by [REDACTED_ON_ARCHIVE] (AGENTS.md §6.6).",
+  "_air_note": "AIR-toxic values (contract price, loan amount, LTV, target or prior value) are NEVER stored in this file. If a portal or intake document offers them, do not record them. The field is absent by design, not forgotten.",
+
+  "order_id": "ORD-0000",
+  "portal": {
+    "vendor": "",
+    "portal_order_id": "",
+    "detail_url": "",
+    "status": "UNKNOWN",
+    "status_checked_at": null,
+    "verify_before_write_ok": false
+  },
+
+  "property": {
+    "street_address": "",
+    "unit": "",
+    "city": "",
+    "state": "",
+    "postal_code": "",
+    "property_type": "SFR",
+    "occupancy": "OWNER_OCCUPIED",
+    "scope_flags": []
+  },
+
+  "access_contact": {
+    "name": "",
+    "role": "BORROWER",
+    "email": "",
+    "phone": "",
+    "preferred_channel": "email",
+    "verified": false,
+    "notes": ""
+  },
+
+  "client": {
+    "name": "",
+    "due_date": null,
+    "fee_cap": null
+  },
+
+  "appraiser": {
+    "name": "",
+    "company": "",
+    "email": "",
+    "phone": "",
+    "panel_tier": null
+  },
+
+  "stage": "AWAITING_ACCEPTANCE",
+
+  "milestones": {
+    "acceptance": {
+      "status": "NOT_STARTED",
+      "at": null,
+      "evidence": "",
+      "source": ""
+    },
+    "proposal": {
+      "status": "NOT_STARTED",
+      "at": null,
+      "windows": [],
+      "evidence": "",
+      "source": ""
+    },
+    "confirmation": {
+      "status": "NOT_STARTED",
+      "at": null,
+      "confirmed_datetime": null,
+      "confirmed_by_appraiser": false,
+      "confirmed_by_access_contact": false,
+      "evidence": ""
+    },
+    "sync": {
+      "status": "NOT_STARTED",
+      "at": null,
+      "portal_value_readback": null,
+      "verified": false
+    }
+  },
+
+  "precheck": {
+    "checked_at": null,
+    "missing_access_contact": false,
+    "portal_active": false,
+    "address_verified": false,
+    "air_clean": true,
+    "warnings": []
+  },
+
+  "access_details": {
+    "lockbox_code": "",
+    "gate_code": "",
+    "alarm_notes": "",
+    "pets": "",
+    "access_instructions": ""
+  },
+
+  "nudges": {
+    "acceptance": 0,
+    "proposal": 0,
+    "confirmation": 0,
+    "last_nudge_at": null
+  },
+
+  "blockers": [],
+
+  "intent_log": [
+    {
+      "ts": null,
+      "kind": "EMAIL",
+      "target": "",
+      "status": "INTENT",
+      "run_id": "",
+      "detail": ""
+    }
+  ],
+
+  "created_at": null,
+  "updated_at": null
+}

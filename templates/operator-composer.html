@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AMC operator composer</title>
+<!--
+  amc-agent-kit v0.1.0-experimental — templates/operator-composer.html
+  The no-connector fallback. Double-click this file; it runs from file://.
+
+  Zero CDN, zero network calls, zero storage. It builds a mailto:/sms:/webmail
+  link (or copies the text) and hands it to the operator's own apps. It never
+  sends anything itself, and it checks the AIR language rules locally as you
+  type so a valuation phrase does not leave the desk by accident.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --card: #fff; --ink: #16181d; --muted: #5d6470;
+    --line: #e3e6eb; --accent: #1f5f4f; --accent-ink: #fff;
+    --bad-bg: #fff0f0; --bad-line: #e09393; --bad-ink: #8a1c1c;
+    --ok-bg: #eef7f3; --ok-line: #8fc9b5; --ok-ink: #14483a;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --card: #191c21; --ink: #eef1f5; --muted: #a4acb9;
+      --line: #2a2f37; --accent: #57b79b; --accent-ink: #06231c;
+      --bad-bg: #2b1717; --bad-line: #6d3030; --bad-ink: #f3b7b7;
+      --ok-bg: #13241f; --ok-line: #2c5b4c; --ok-ink: #a9e0cf;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 18px 60px; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 5px; }
+  input, textarea, select {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit;
+  }
+  textarea { min-height: 190px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+  .field { margin: 0 0 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  button, a.btn {
+    padding: 11px 15px; border-radius: 10px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  button.secondary, a.btn.secondary { background: transparent; color: var(--accent); }
+  .check { border-radius: var(--radius); padding: 12px 14px; margin: 0 0 14px; font-size: .9rem; border: 1px solid var(--line); background: var(--card); }
+  .check.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-ink); }
+  .check.bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+  .check ul { margin: 6px 0 0; padding-left: 18px; }
+  .muted { color: var(--muted); font-size: .84rem; }
+  footer { margin-top: 26px; color: var(--muted); font-size: .8rem; }
+  code { font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Operator composer</h1>
+  <p class="sub">Local fallback when no Email/SMS connector is bound. Nothing here sends, stores, or phones home.</p>
+
+  <div class="field">
+    <label for="orderId">Order ID (becomes the reply tag)</label>
+    <input id="orderId" placeholder="ORD-1042" autocomplete="off">
+  </div>
+
+  <div class="grid">
+    <div class="field">
+      <label for="to">Recipient</label>
+      <input id="to" type="email" placeholder="access contact or appraiser" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="channel">Channel</label>
+      <select id="channel">
+        <option value="mailto">Email (default client)</option>
+        <option value="gmail">Gmail web</option>
+        <option value="outlook">Outlook web</option>
+        <option value="sms">SMS</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="subject">Subject</label>
+    <input id="subject" placeholder="[AMC-ORD-1042] Scheduling access" autocomplete="off">
+  </div>
+
+  <div class="field">
+    <label for="body">Body</label>
+    <textarea id="body" placeholder="[AMC-ORD-1042]&#10;&#10;Hi — coordinating access for ..."></textarea>
+  </div>
+
+  <div id="air" class="check ok">AIR check: clean.</div>
+
+  <div class="actions">
+    <a class="btn" id="openBtn" href="#">Open in app</a>
+    <button class="secondary" id="copyBtn" type="button">Copy body</button>
+    <button class="secondary" id="copyLinkBtn" type="button">Copy link</button>
+    <button class="secondary" id="logBtn" type="button">Copy intent_log line</button>
+  </div>
+
+  <p class="muted" id="hint">
+    Email links prefill subject and body, but most clients will not prefill recipients from a
+    <code>mailto:</code> the browser did not initiate. Paste the recipient if it is blank.
+  </p>
+
+  <footer>amc-agent-kit v0.1.0-experimental · <a href="../vendor/maillayer.js">maillayer.js</a> · AIR guard runs locally on every keystroke</footer>
+</main>
+
+<script src="../vendor/maillayer.js"></script>
+<script>
+(function () {
+  'use strict';
+  var el = function (id) { return document.getElementById(id); };
+  var state = { url: '' };
+
+  function tagFor(orderId) {
+    var id = (orderId || '').trim().toUpperCase();
+    return id ? '[AMC-' + id + ']' : '';
+  }
+
+  function readForm() {
+    return {
+      to: el('to').value.trim(),
+      subject: el('subject').value.trim(),
+      body: el('body').value,
+      channel: el('channel').value
+    };
+  }
+
+  /* Ensure the tag is present in the body's first line, since subject-only
+   * tags are stripped by some reply clients (TOOLS.md §6). */
+  function withTag(text, orderId) {
+    var tag = tagFor(orderId);
+    if (!tag) return text;
+    if (text.indexOf(tag) !== -1) return text;
+    return tag + '\n\n' + text.replace(/^\s+/, '');
+  }
+
+  function syncTagIntoBody() {
+    var orderId = el('orderId').value;
+    var tag = tagFor(orderId);
+    if (!tag) return;
+    var body = el('body');
+    if (body.value.indexOf(tag) !== -1) return;
+    body.value = withTag(body.value, orderId);
+    var subject = el('subject');
+    if (!subject.value) subject.value = tag + ' Scheduling access';
+  }
+
+  function airCheck() {
+    var result = MAILlayer.checkAirText(el('body').value + '\n' + el('subject').value);
+    var box = el('air');
+    box.className = 'check ' + (result.ok ? 'ok' : 'bad');
+    if (result.ok) {
+      box.textContent = result.amounts && result.amounts.length
+        ? 'AIR check: no valuation language. Heads up — the message contains a currency amount (' + result.amounts.join(', ') + '). Confirm it belongs here.'
+        : 'AIR check: clean.';
+    } else {
+      box.textContent = 'AIR check: blocked language found — remove it before sending.';
+      var list = document.createElement('ul');
+      result.hits.forEach(function (hit) {
+        var li = document.createElement('li');
+        li.textContent = hit;
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+    return result;
+  }
+
+  function refresh() {
+    syncTagIntoBody();
+    airCheck();
+    var form = readForm();
+    var orderId = (el('orderId').value || '').trim().toUpperCase() || 'ORD-0000';
+    var body = withTag(form.body, orderId);
+    try {
+      var composed = MAILlayer.compose({
+        channel: form.channel,
+        to: form.to,
+        subject: form.subject,
+        body: body,
+        provider: form.channel
+      });
+      state.url = composed.url;
+      el('openBtn').href = composed.url;
+      el('openBtn').hidden = false;
+      el('hint').hidden = form.channel === 'mailto' || form.channel === 'sms';
+    } catch (err) {
+      state.url = '';
+      el('openBtn').hidden = true;
+      el('hint').textContent = err.message;
+      el('hint').hidden = false;
+    }
+  }
+
+  ['orderId', 'to', 'subject', 'body', 'channel'].forEach(function (id) {
+    el(id).addEventListener('input', refresh);
+    el(id).addEventListener('change', refresh);
+  });
+
+  el('copyBtn').addEventListener('click', function () {
+    var orderId = (el('orderId').value || '').trim().toUpperCase() || 'ORD-0000';
+    MAILlayer.copyText(withTag(el('body').value, orderId)).then(function (ok) {
+      el('copyBtn').textContent = ok ? 'Copied' : 'Copy failed';
+      setTimeout(function () { el('copyBtn').textContent = 'Copy body'; }, 2000);
+    });
+  });
+
+  el('copyLinkBtn').addEventListener('click', function () {
+    if (!state.url) return;
+    MAILlayer.copyText(state.url).then(function (ok) {
+      el('copyLinkBtn').textContent = ok ? 'Copied link' : 'Copy failed';
+      setTimeout(function () { el('copyLinkBtn').textContent = 'Copy link'; }, 2000);
+    });
+  });
+
+  el('logBtn').addEventListener('click', function () {
+    var orderId = (el('orderId').value || '').trim().toUpperCase() || 'ORD-0000';
+    var record = {
+      ts: new Date().toISOString(),
+      kind: el('channel').value === 'sms' ? 'SMS' : 'EMAIL',
+      target: el('to').value.trim() || 'unknown',
+      status: 'SENT',
+      run_id: 'MANUAL',
+      detail: 'manual composer; tag=' + tagFor(orderId)
+    };
+    MAILlayer.copyText(JSON.stringify(record)).then(function (ok) {
+      el('logBtn').textContent = ok ? 'Copied intent_log line' : 'Copy failed';
+      setTimeout(function () { el('logBtn').textContent = 'Copy intent_log line'; }, 2200);
+    });
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
