@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# The scheduling picker is a shared-link page, not a landing page.
+Disallow: /docs/schedule.html
+
+Sitemap: https://spuds0588.github.io/AMC-Agent-Kit/sitemap.xml

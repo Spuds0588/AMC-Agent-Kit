@@ -2,7 +2,9 @@
 
 **Source of truth:** `chat-architectural-review-amc-agen-google-ai-studio-2026-12-04-1139.md` — the architectural review / Master PRD export. Specifically the "Repository Layout (locked V1 blueprint)" tree, the §4.1 PRD tree, the embedded `AGENTS.md` body, and the explicit artifact comments on every line.
 **Method:** every path, skill and field the blueprint names was checked against the working tree by hand and then pinned by an assertion in `tests/verify.mjs` so the finding cannot silently regress.
-**Result:** 0 blueprint artifacts missing. 12 consistency discrepancies found; 11 fixed in the repo, 1 left as a user decision (A12). Suite: **120 checks, all passing.**
+**Result:** 0 blueprint artifacts missing. 12 consistency discrepancies found; 11 fixed in the repo, 1 left as a user decision (A12). Suite: **137 checks, all passing.**
+
+**Update (public site round):** the owner asked for a landing page mirroring the sister product, Title-Agent-Kit. That is an addition outside the blueprint, recorded in §6 and delivered in §10.
 
 Audit date: 2026-12-04 · Kit version: `v0.1.0-experimental`
 
@@ -90,6 +92,8 @@ These are build/verification tooling and project records, not product features. 
 | `tests/verify.mjs` | The mission requires a test step; the repo had no way to prove any of the above. |
 | `todo.md`, `history.md`, `AUDIT.md` | Project records requested by the mission. |
 | `package.json` | Exists only to expose `npm run setup` / `npm run migrate` / `npm test`. No dependencies. |
+| `index.html`, `llms.txt`, `robots.txt`, `sitemap.xml` | Public front door, requested by the owner and mirroring the sister kit's site pattern. The blueprint scopes `docs/` only as "GitHub Pages static site"; it does not name a landing page. See §10. |
+| `.github/workflows/pages.yml`, `.github/workflows/ci.yml` | Pages publication of public assets only, and CI running the suite. The blueprint says nothing about CI; the sister repo has both. Not runtime features. |
 
 ## 7. Additive structure inside `AGENTS.md`
 
@@ -108,4 +112,17 @@ Labelled untestable in `README.md` and `todo.md`; repeated here so this audit is
 
 ## 9. How this audit is enforced
 
-`tests/verify.mjs` now carries a `spec consistency` section (12 checks) covering: role spelling, no locked-rule config switches, no dead config fields, every documented `ops-profile` path existing in the schema, no nested field named bare, panel shape agreement, no route to a removed `/train`, npm scripts resolving, no dead artifact, the OS-aware picker, the `STALE_HOURS` identifier, and the training tab check. Run `npm test`.
+`tests/verify.mjs` now carries a `spec consistency` section (12 checks) covering: role spelling, no locked-rule config switches, no dead config fields, every documented `ops-profile` path existing in the schema, no nested field named bare, panel shape agreement, no route to a removed `/train`, npm scripts resolving, no dead artifact, the OS-aware picker, the `STALE_HOURS` identifier, and the training tab check.
+
+A second section, `landing page (seo + aeo)` (11 checks), pins the public site: the JSON-LD graph is parsed as JSON and must contain the `WebSite`, `Person`, `SoftwareApplication` (`price: "0"`, MIT, free) and `FAQPage` nodes; **every FAQ answer must also be visible text on the page**, so structured data cannot claim anything a reader cannot see; canonical/OG/Twitter/robots metadata must be present; exactly one `h1`; the install prompt must contain the real install commands and the page must not link a release asset the repo does not publish; no remote scripts, styles, fonts or iframes; internal anchors resolve; `robots.txt` and `sitemap.xml` agree with the canonical URL and exclude the `noindex` picker; the Pages workflow's `cp` sources all exist and it publishes nothing internal; and the README names the site and every metadata file. Run `npm test`.
+
+## 10. Public site (added after the audit, at the owner's request)
+
+Compared against `github.com/Spuds0588/Title-Agent-Kit` at `de505e8`. Mirrored: root `index.html`, `llms.txt`, `robots.txt`, `sitemap.xml`, a Pages workflow that assembles a `_site/` from public assets only, and a site test section that parses JSON-LD instead of regex-matching it.
+
+Deliberate divergences, both recorded rather than accidental:
+
+* The sister page omits `FAQPage` structured data because it has no FAQ section. Ours renders six visible Q&As and declares them, which satisfies the same principle (nothing in structured data that a reader cannot see) and is the whole point of AEO.
+* The sister page links a release asset built by a tagging workflow. This repo publishes no releases, so the install prompt points at the branch archive and a test forbids a `releases/latest/download` URL. Adopting semver tags plus a release-zip workflow is a user decision, not something to invent here.
+
+Not mirrored: the browser extension, the Python RPA packs and recorder, the county coverage packs, and the release workflow — none of them are in this kit's scope, and the kit is deliberately zero-Python.

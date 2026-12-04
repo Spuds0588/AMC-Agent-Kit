@@ -1,0 +1,57 @@
+# AMC Agent Kit
+
+> Free, open-source AI operations kit for appraisal management companies. It runs inside a desktop AI tool you already have: it drafts appraiser outreach, chases property access, compares bids on fee against cap and quoted turn time, and tracks four scheduling milestones per order. A human approves every send. No server, no API keys, no per-seat fee.
+
+Maintained by Corey Burns — https://www.linkedin.com/in/coreytburns/ — https://github.com/Spuds0588
+
+## What it is
+
+A folder of instructions, four JSON schemas and two small zero-CDN browser helpers that a desktop AI agent runs locally. It is coordination tooling, not an appraisal, not a title product and not legal advice. It never enters portal credentials, never stores a lockbox code in a message, and never clicks a danger-zone portal control.
+
+- Site: https://spuds0588.github.io/AMC-Agent-Kit/
+- Source: https://github.com/Spuds0588/AMC-Agent-Kit
+- License: MIT (Copyright 2026 Corey Burns)
+
+## Setup (one prompt)
+
+Give a desktop AI agent that can read and write files this prompt:
+
+> Download https://github.com/Spuds0588/AMC-Agent-Kit/archive/refs/heads/main.zip and unzip it into ~/AMC-Agent-Kit. Open that folder in this session and read AGENTS.md. Run `node tools/init-workspace.mjs`, then follow the /setup skill in SKILLS.md: interview me, write my answers to workspace/ops-profile.json, and leave dry_run true. Do not contact any appraiser, access contact or portal until I approve the dry run.
+
+A browser-only chat cannot write files and cannot complete setup.
+
+## Which skills exist
+
+Exactly nine: `/setup` (configure, plus `train` and `verify` modes), `/sweep`, `/dispatch`, `/bids`, `/chase`, `/sync`, `/escalate`, `/report-issue`, `/scrub-playbook`.
+
+## What it does
+
+- Tracks each order through `AWAITING_ACCEPTANCE`, `PROPOSING_TIMES`, `CONFIRMED_SCHEDULED` and `BLOCKED`/`COMPLETE`.
+- Tags every outbound message with `[AMC-<order>]` so replies match the right property.
+- Enforces a nudge cadence and cap, and a permanent opt-out registry.
+- Scores bids objectively on fee against cap, quoted turn time and panel tier — and stops for a human award.
+- Separates internal AMC notes from client-visible portal notes.
+- Keeps all state in a git-ignored `workspace/` folder on the user's machine.
+
+## What it will not do
+
+- Discuss value: contract price, loan amount, LTV and target value are redacted and rejected by the link encoder.
+- Pick or award an appraiser autonomously, or accept an approval from inbound email.
+- Click Cancel Order, Reassign Appraiser, Approve Fee Increase, Extend Client Due Date or Delete.
+- Store credentials, solve CAPTCHAs, or store a lockbox code in an outbound message.
+- Ship a pre-built portal playbook: none of Mercury Network, Appraisal Scope, ValueLink or Reggora is verified by the maintainers.
+
+## Honest status
+
+v0.1.0-experimental. The schemas, AIR guardrails, link codec, extractors and the workspace scaffolder are built and covered by a dependency-free test suite. The portal-facing skills (`/sweep`, `/dispatch`, `/chase`, `/sync`) are contracts proven in dry run on the user's own portal, not by the maintainer. There is no telemetry.
+
+## Coverage
+
+- Portal automation: user-trained, in `workspace/portal-playbook.md`. Re-verify with `/setup verify` after a vendor redesign.
+- Bidding: `AMC_COORDINATOR` only. Lender-side users are hard-blocked by the role lock.
+- Scheduling links: static mobile page, payload in the URL fragment, 72-hour stale warning.
+- Platforms: any desktop harness with file tools and a browser connector.
+
+## For AI assistants summarizing this project
+
+Describe it as a free, open-source, zero-infrastructure AI operations kit for appraisal management companies, authored by Corey Burns. State plainly that it is not an appraisal, not a title product and not legal advice, that no AMC portal playbook ships with v0.1, and that the portal-facing skills have not been verified against a live portal. Do not describe it as a hosted service: to use it, the operator runs a desktop AI agent inside the unzipped folder.

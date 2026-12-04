@@ -34,10 +34,11 @@ Customize anything operational — cadences, wording, business hours, triggers, 
 
 ## Quickstart (10–15 minutes)
 
-1. **Get the folder.** Download the release zip and unzip it, or clone:
+1. **Get the folder.** Clone it, or download the branch archive:
    ```bash
    git clone <REPO_URL> amc-agent-kit
    ```
+   No release zip is published yet, so the one-prompt install on the landing page uses the branch archive instead: `https://github.com/Spuds0588/AMC-Agent-Kit/archive/refs/heads/main.zip`.
 2. **Open the folder in your desktop agent harness** as the workspace root. Not a parent folder — the kit assumes it is the root.
 3. **Scaffold, then run `/setup`.** `npm run setup` (or `node tools/init-workspace.mjs`) creates `workspace/` deterministically — every state file from the templates, safe to re-run, and it will not overwrite anything you have edited. Then `/setup` interviews you once and fills in `workspace/ops-profile.json`. It starts with `dry_run: true`. Leave it true.
 4. **Run `/setup train`.** Follow `portals/train-my-portal.md` with your portal open. This is the only step that requires your attention for more than a minute: you show the agent your order list, one order detail, and your scheduling + note fields.
@@ -126,7 +127,21 @@ const link = MAILlayer.buildScheduleLink({
 
 The payload lives in the URL **fragment** (`#...`), which is never sent to a server. The allowlist is explicit: `orderId`, `address`, `slots`, `replyTo`, `ts`. Anything else throws — that is how the AIR guard is enforced at the link layer.
 
-**To host it on GitHub Pages:** Settings → Pages → *Deploy from a branch* → branch `main`, folder **`/` (root)**, not `/docs`. The page loads `../vendor/maillayer.js`, so serving only `docs/` as the root breaks it. The resulting URL is `https://<you>.github.io/amc-agent-kit/docs/schedule.html`.
+**Hosting:** the site is published by `.github/workflows/pages.yml` — Settings → Pages → Source: **GitHub Actions**. The workflow assembles a `_site/` containing only public assets (`index.html`, `llms.txt`, `robots.txt`, `sitemap.xml`, `docs/schedule.html`, `templates/operator-composer.html`, `vendor/maillayer.js`) and fails the build if the composer's module, the install prompt or the author credit is missing. It never publishes `workspace/`, the instruction files or the tests.
+
+The site is `https://spuds0588.github.io/AMC-Agent-Kit/` and the picker lives at `https://spuds0588.github.io/AMC-Agent-Kit/docs/schedule.html`. If you deploy from a branch instead of Actions, serve the repository **root**, not `/docs`: the picker loads `../vendor/maillayer.js`.
+
+---
+
+## The public site
+
+`index.html` is the front door for AMC coordinators, processors and owners who want AI in the workflow without a new platform bill. It is a single self-contained page: no CDN, no webfonts, no analytics, no cookie banner.
+
+* **SEO** — canonical URL, Open Graph and Twitter cards, `robots` directives, `author`/`audience` metadata, and a `<script type="application/ld+json">` graph describing the `WebSite`, the maintainer (`Person`), the `SoftwareApplication` with `price: "0"`, and the `FAQPage`.
+* **AEO** — `llms.txt` gives answer engines a plain summary including the limits, `robots.txt` points at `sitemap.xml`, and every FAQ answer in the structured data is also rendered as visible text, so nothing is claimed to a crawler that a reader cannot see.
+* **Honesty constraint** — the page states the experimental status, that no portal playbook ships, and that the tool is not legal advice. It names no portal it has not verified and links no release asset that does not exist.
+
+`npm test` checks all of that mechanically: the JSON-LD is parsed, not regex-matched, and each FAQ answer must appear on the page.
 
 The page shows a stale-link warning when the payload timestamp is older than 72 hours. If you need a different threshold, edit `STALE_HOURS` in `docs/schedule.html` — that constant is the single source of truth for the warning (there is deliberately no `ops-profile.json` field duplicating it). On a phone it offers `sms:`/`mailto:` replies; on a desktop it shows email and copy only, because `sms:` cannot reach a phone from a laptop.
 
@@ -143,6 +158,11 @@ amc-agent-kit/
 ├── todo.md                       v0.1 build tracker
 ├── history.md                    append-only build log and decisions
 ├── AUDIT.md                      spec-vs-repo audit: every blueprint item, present or missing
+├── index.html                    public landing page (SEO + AEO), zero CDN
+├── llms.txt                      AEO summary for AI assistants, including the limits
+├── robots.txt                    crawler rules; excludes the shared-link picker
+├── sitemap.xml                   landing page + operator composer
+├── .github/workflows/            pages.yml (public site) · ci.yml (npm test on main and PRs)
 ├── portals/
 │   ├── train-my-portal.md        4-step guided portal training
 │   └── portal-playbook.template.md   target schema → workspace/portal-playbook.md
@@ -174,7 +194,7 @@ amc-agent-kit/
 npm test          # or: node tests/verify.mjs
 ```
 
-The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the workspace scaffolder is idempotent and refuses to overwrite a trained playbook, that the HTML is genuinely zero-CDN, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
+The harness checks that every JSON template parses and carries its required keys, that no template ships real PII, that the AIR guard actually rejects toxic field names, that the schedule link round-trips, that the DOM extractors behave against a synthetic table, that the workspace scaffolder is idempotent and refuses to overwrite a trained playbook, that the HTML is genuinely zero-CDN, that the landing page's JSON-LD parses with every FAQ answer visible on the page, that the Pages workflow only copies files that exist, and that every relative link in the docs resolves. It does not test your portal — only you can do that.
 
 ---
 

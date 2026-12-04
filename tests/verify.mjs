@@ -82,6 +82,12 @@ const MANIFEST = [
   'AUDIT.md',
   '.gitignore',
   'package.json',
+  'index.html',
+  'llms.txt',
+  'robots.txt',
+  'sitemap.xml',
+  '.github/workflows/pages.yml',
+  '.github/workflows/ci.yml',
   'portals/train-my-portal.md',
   'portals/portal-playbook.template.md',
   'tools/dom-extractors.js',
@@ -793,6 +799,170 @@ check('README names the real stale-link constant', () => {
 
 check('portal training includes the tab check the blueprint names', () => {
   if (!/exactly one portal tab/.test(read('portals/train-my-portal.md'))) throw new Error('no tab check in training step 1');
+});
+
+/* ------------------------------------------------------------------ */
+section('landing page (seo + aeo)');
+
+const INDEX_PATH = 'index.html';
+const SITE_URL = 'https://spuds0588.github.io/AMC-Agent-Kit/';
+
+check('structured data parses and describes only what the page shows', () => {
+  const html = read(INDEX_PATH);
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  if (!blocks.length) throw new Error('no JSON-LD block');
+  const graph = [];
+  for (const block of blocks) {
+    const data = JSON.parse(block[1]); // throws if the metadata is malformed
+    graph.push(...(data['@graph'] || [data]));
+  }
+  const byType = {};
+  for (const node of graph) byType[node['@type']] = node;
+
+  for (const type of ['WebSite', 'Person', 'SoftwareApplication', 'FAQPage']) {
+    if (!byType[type]) throw new Error(`missing ${type} node in @graph`);
+  }
+  const app = byType.SoftwareApplication;
+  if (app.offers.price !== '0') throw new Error('offers.price must be "0"');
+  if (app.offers.priceCurrency !== 'USD') throw new Error('offers.priceCurrency must be USD');
+  if (app.applicationCategory !== 'BusinessApplication') throw new Error('applicationCategory drifted');
+  if (app.isAccessibleForFree !== true) throw new Error('isAccessibleForFree must be true');
+  if (!/MIT/.test(app.license)) throw new Error('license must point at MIT');
+  if (byType.Person.name !== 'Corey Burns') throw new Error('author credit missing from Person');
+  if (!byType.Person.sameAs.includes('https://github.com/Spuds0588')) throw new Error('Person.sameAs missing GitHub');
+
+  /* The rule inherited from the sister kit: structured data may only describe
+   * content a reader can actually see. Every FAQ entry is rendered. */
+  const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  const faq = byType.FAQPage.mainEntity;
+  if (!Array.isArray(faq) || faq.length < 5) throw new Error('FAQPage needs at least five questions');
+  for (const entry of faq) {
+    if (!visible.includes(entry.name)) throw new Error(`FAQ question not rendered: ${entry.name}`);
+    if (!visible.includes(entry.acceptedAnswer.text.slice(0, 60))) {
+      throw new Error(`FAQ answer not rendered for: ${entry.name}`);
+    }
+  }
+});
+
+check('required SEO metadata is present', () => {
+  const html = read(INDEX_PATH);
+  const patterns = [
+    /<title>[^<]{20,}<\/title>/,
+    /<meta name="description" content="[^"]{80,}"/,
+    new RegExp(`<link rel="canonical" href="${SITE_URL.replace(/[.]/g, '\\.')}"`),
+    /<meta property="og:title"/,
+    /<meta property="og:description"/,
+    /<meta property="og:url"/,
+    /<meta name="twitter:card"/,
+    /<meta name="robots" content="index/,
+    /<html lang="en">/,
+    /<meta name="author" content="Corey Burns"/,
+    /<meta name="audience" content="[^"]+"/
+  ];
+  for (const pattern of patterns) {
+    if (!pattern.test(html)) throw new Error(`missing: ${pattern}`);
+  }
+});
+
+check('the page has one h1 and stays small', () => {
+  const html = read(INDEX_PATH);
+  const h1s = (html.match(/<h1/gi) || []).length;
+  if (h1s !== 1) throw new Error(`expected exactly one h1, found ${h1s}`);
+  if (html.length > 40000) throw new Error(`landing page grew to ${html.length} bytes`);
+});
+
+check('the only install step is a prompt that fetches the repository', () => {
+  const html = read(INDEX_PATH);
+  const prompt = html.match(/<pre class="code" id="setup-prompt">([\s\S]*?)<\/pre>/);
+  if (!prompt) throw new Error('the setup prompt is missing');
+  for (const needle of [
+    'archive/refs/heads/main.zip',
+    'unzip',
+    'AGENTS.md',
+    'tools/init-workspace.mjs',
+    '/setup',
+    'dry_run'
+  ]) {
+    if (!prompt[1].includes(needle)) throw new Error(`setup prompt is missing ${needle}`);
+  }
+  if (/Download ZIP/i.test(html)) throw new Error('a manual-download instruction contradicts the one-prompt install');
+  if (/releases\/latest\/download/.test(html)) {
+    throw new Error('the page points at a release asset this repository does not publish');
+  }
+});
+
+check('page is self-contained: no remote scripts, styles, fonts or iframes', () => {
+  const html = read(INDEX_PATH);
+  if (/<script[^>]+src=/i.test(html)) throw new Error('remote script tag');
+  if (/<link[^>]+rel="stylesheet"[^>]+href="https?:/i.test(html)) throw new Error('remote stylesheet');
+  if (/https?:\/\/fonts\./i.test(html)) throw new Error('third-party webfont');
+  if (/<iframe/i.test(html)) throw new Error('iframe');
+});
+
+check('internal anchors resolve', () => {
+  const html = read(INDEX_PATH);
+  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const match of html.matchAll(/href="#([^"]+)"/g)) {
+    if (!ids.has(match[1])) throw new Error(`dead anchor #${match[1]}`);
+  }
+});
+
+check('llms.txt names the author, the repo and the limits', () => {
+  const text = read('llms.txt');
+  for (const needle of [
+    'Corey Burns',
+    'https://www.linkedin.com/in/coreytburns/',
+    'https://github.com/Spuds0588/AMC-Agent-Kit',
+    'not an appraisal',
+    'not legal advice',
+    'MIT'
+  ]) {
+    if (!text.includes(needle)) throw new Error(`llms.txt is missing ${needle}`);
+  }
+});
+
+check('robots.txt and sitemap.xml agree with the canonical URL', () => {
+  const robots = read('robots.txt');
+  if (!/^Allow: \/$/m.test(robots)) throw new Error('robots.txt does not allow the site');
+  if (!robots.includes(`${SITE_URL}sitemap.xml`)) throw new Error('robots.txt points at the wrong sitemap');
+  if (!/Disallow: \/docs\/schedule\.html/.test(robots)) throw new Error('the shared-link picker is not excluded');
+
+  const sitemap = read('sitemap.xml');
+  if (!sitemap.startsWith('<?xml')) throw new Error('sitemap has no XML declaration');
+  if (!sitemap.includes('urlset')) throw new Error('sitemap has no urlset');
+  if (!sitemap.includes(`<loc>${SITE_URL}</loc>`)) throw new Error('sitemap omits the landing page');
+  if (/<loc>[^<]*schedule\.html/.test(sitemap)) throw new Error('a noindex page is in the sitemap');
+});
+
+check('pages workflow publishes only public assets, and every copy resolves', () => {
+  const workflow = read('.github/workflows/pages.yml');
+  const copies = [...workflow.matchAll(/cp\s+(\S+)\s+_site\/(\S+)/g)];
+  if (copies.length < 7) throw new Error(`expected the full public site, found ${copies.length} copies`);
+  for (const [, source] of copies) {
+    if (!exists(source)) throw new Error(`workflow copies a missing file: ${source}`);
+  }
+  for (const action of ['configure-pages', 'upload-pages-artifact', 'deploy-pages']) {
+    if (!workflow.includes(action)) throw new Error(`workflow missing ${action}`);
+  }
+  for (const forbidden of ['_site/workspace', '_site/AGENTS.md', '_site/SKILLS.md', '_site/tests', '_site/portals']) {
+    if (workflow.includes(forbidden)) throw new Error(`workflow publishes internal content: ${forbidden}`);
+  }
+  if (!/grep -q "coreytburns"/.test(workflow)) throw new Error('workflow does not assert the author credit before publishing');
+});
+
+check('ci workflow runs the suite on main and on pull requests', () => {
+  const ci = read('.github/workflows/ci.yml');
+  if (!/npm test/.test(ci)) throw new Error('ci does not run the suite');
+  if (!/branches: \[main\]/.test(ci)) throw new Error('ci is not wired to main');
+  if (!/pull_request/.test(ci)) throw new Error('ci does not run on pull requests');
+});
+
+check('README points at the published site and every metadata file', () => {
+  const readme = read('README.md');
+  for (const needle of ['index.html', 'llms.txt', 'robots.txt', 'sitemap.xml', '.github/workflows/pages.yml']) {
+    if (!readme.includes(needle)) throw new Error(`README repo map omits ${needle}`);
+  }
+  if (!readme.includes(SITE_URL)) throw new Error('README omits the canonical site URL');
 });
 
 /* ------------------------------------------------------------------ */

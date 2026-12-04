@@ -139,3 +139,25 @@ Do not start with `/sync` on a live queue. Do not start with a full live sweep. 
 **D-14 — `ops-profile.json` may only contain fields a documented step honors.** Stated in the template's `_readme` and spot-checked by the suite. The rule exists because the alternative — a settings file that grows faster than the skills that read it — is what produced A4 and A5 in the first place.
 
 **State at end of round.** Every blueprint artifact and workspace state file present. Nine skills, three job statuses, one stale-link constant, panel shape consistent from template to `/bids`. 119 checks green. The portal-facing surface remains exactly as unproven as it was: contracts and dry-run semantics only, labelled untestable in `README.md`, `todo.md` and `AUDIT.md` §8.
+
+---
+
+## 2026-12-04 (public site round) — Mirroring the sister kit's front door
+
+**Did.** Compared this repo against `Title-Agent-Kit` at `de505e8` and mirrored its public-site pattern: root `index.html`, `llms.txt`, `robots.txt`, `sitemap.xml`, a Pages workflow that assembles a `_site/` from public assets only, and a CI workflow. Added 17 checks, including a `landing page (seo + aeo)` section. Updated `README.md` (repo map, hosting, a "public site" section), `AUDIT.md` §6 and §10, and `todo.md` milestone 6.
+
+**Checked.** `npm test` → **137 of 137, exit 0** (was 120). Executed the Pages workflow's `run` block verbatim into a temp directory: `RUN_BLOCK_OK`, seven files assembled, and both `docs/schedule.html` and `templates/operator-composer.html` resolve `../vendor/maillayer.js` inside `_site/`. Rendered the page at desktop and mobile widths.
+
+**What the sister repo has that we did not, and what I took:** a root landing page with a JSON-LD `@graph`, `llms.txt` for answer engines, `robots.txt` + `sitemap.xml`, a Pages workflow that publishes only public assets and greps invariants before deploying, a site test file that parses JSON-LD rather than regex-matching it, and CI. All of those are now here. **What I deliberately did not take:** the browser extension, the Python RPA packs/recorder, the county coverage packs, and the release-zip workflow. The first three are a different product; the fourth would require inventing a tagging policy.
+
+**Insight — the comparison found a broken promise we had already shipped.** Our README said "download the release zip", and there is no release and no tag in this repo. A landing page that copies the sister product's `releases/latest/download/...` URL would have inherited the same lie in a more visible place. Fixed at the source: the README and the install prompt now use the branch archive, and a test forbids `releases/latest/download` from appearing on the page. Adopting semver tags plus a release workflow is now an explicit user decision rather than a silent gap.
+
+**Insight — the sister's AEO rule is better than the sister's implementation.** Their site test says structured data may only describe what the page shows, and then asserts *no* `FAQPage` — correct for a page with no FAQ, but it reads as a prohibition on FAQ schema. The principle, not the assertion, is what transfers: ours renders six Q&As and declares exactly those six, and the test requires each answer's text to appear in the visible HTML. That is the version that actually helps an answer engine quote us without misquoting us.
+
+**Insight — "publish the repo" is not "publish a site".** Pointing Pages at the repo root would serve `AGENTS.md`, `SKILLS.md`, `tests/` and everything else. The sister workflow's `_site` assembly is the right shape: an explicit allowlist of public files, plus `grep` gates that fail the deploy rather than publish a page whose composer cannot load. I ran that block locally instead of trusting it, because a workflow that only exists in YAML is untested code.
+
+**Honesty constraints applied to the marketing copy.** The page states the experimental status, that no portal playbook ships, that no portal vendor is verified, and that the tool is not legal advice. It names Mercury Network, Appraisal Scope, ValueLink and Reggora only in the FAQ answer that says we have no playbook for them. It does not claim automation it cannot prove, and it says a window is not a date. Marketing that overstates this kit would generate exactly the support load the kit is designed to prevent.
+
+**Decision D-15 — the landing page targets AMC employees and owners, not lenders.** The user's framing was "AMC employees and owners looking for a low or no cost way to add AI". So the hero leads with cost and platform avoidance, the roles table leads with coordinator, and lender-side processors appear as a constrained mode rather than the buyer. The AIR role lock is presented as a selling point, because for an AMC owner it is: it is the thing that stops an enthusiastic coordinator from emailing an appraiser a fee.
+
+**State at end of round.** Public site built, tested and locally assembled; 137 checks green. Portal-facing behaviour unchanged and still unproven. GitHub Pages still needs the owner to set Source: GitHub Actions — the workflow exists, but nothing can publish until that switch is thrown.

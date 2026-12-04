@@ -46,9 +46,20 @@ Legend: `[x]` done and checked · `[~]` done, deliberately limited · `[ ]` not 
 ## Milestone 5 — Verification and release
 
 - [x] `tests/verify.mjs` — dependency-free: JSON schema shape, PII scan, AIR guard behavior, hash codec, DOM extractors, HTML zero-CDN + local asset resolution + inline-script compilation, markdown link resolution, `.gitignore` coverage, and a spec-consistency section.
-- [x] `npm test` green on this machine (Node 20.19.2): **120 of 120 checks, exit 0**.
+- [x] `npm test` green on this machine (Node 20.19.2): **137 of 137 checks, exit 0**.
   - Proof: `node --check` clean on all three scripts; harness found and I fixed 3 defects in the first round, 2 in the scaffolding round, and 11 spec discrepancies in the audit round (`history.md`, `AUDIT.md`).
 - [x] `AUDIT.md` — spec-vs-repo audit: every blueprint artifact, state file and skill marked present/missing, all 12 discrepancies recorded, untestable items labelled.
+
+## Milestone 6 — Public site (owner-requested, beyond the blueprint)
+
+- [x] `index.html` — self-contained landing page for AMC coordinators, processors and owners: SEO metadata, JSON-LD graph (`WebSite`, `Person`, `SoftwareApplication` at `price: 0`, `FAQPage`), six visible FAQs, one-prompt install, "what it will not do" list.
+  - Proof: 11 `landing page` checks parse the JSON-LD as JSON and require every FAQ answer to be visible text on the page.
+- [x] `llms.txt`, `robots.txt`, `sitemap.xml` — AEO summary with the limits stated; robots excludes the shared-link picker; sitemap lists only indexable pages.
+- [x] `.github/workflows/pages.yml` — publishes only public assets; fails the build if the module, install prompt or author credit is missing. Verified by executing its `run` block verbatim into a temp dir (`RUN_BLOCK_OK`) and confirming both pages resolve `../vendor/maillayer.js` inside `_site/`.
+- [x] `.github/workflows/ci.yml` — runs `npm test` on `main` and on pull requests.
+- [x] Landing page layout checked at 1280px and 375px: no horizontal overflow, nothing off-screen, exactly one `h1`, six sections, six FAQs, copy handler fires (clipboard itself is denied in the preview context, which correctly falls back to the manual-copy message).
+  - Not reviewed: colours and spacing. A screenshot was unavailable because the Freebuff window was covered, so this is a metrics-and-DOM check, not a visual one.
+- [ ] GitHub Pages enabled — **requires the repo owner**: Settings → Pages → Source: GitHub Actions.
 - [x] Manual end-to-end scaffold into a temp root: 8 files + 5 directories created, second run kept all 8 (`created=8 kept=0`, then `kept=8`).
 - [x] Commit and push `main` to `origin` (`Spuds0588/AMC-Agent-Kit`).
 - [~] GitHub Pages enabled for `docs/schedule.html` — **requires the repo owner**; the page is verified structurally, not hosted. Steps are in `README.md`.

@@ -1,0 +1,25 @@
+name: ci
+
+# The kit has no dependencies, so this is a single Node job. It runs the same
+# suite a user runs after unzipping: templates, guardrails, extractors,
+# scaffolder, landing page metadata and cross-file consistency.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify kit, templates and public site
+        run: npm test

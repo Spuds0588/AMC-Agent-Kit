@@ -1,0 +1,69 @@
+name: pages
+
+# Publishes the public site: the landing page at /, the scheduling picker, the
+# operator composer and the crawler/LLM metadata files. Only public assets are
+# published — no workspace state, no instructions, no tests, no source.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "llms.txt"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "docs/schedule.html"
+      - "templates/operator-composer.html"
+      - "vendor/maillayer.js"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          mkdir -p _site/docs _site/templates _site/vendor
+          cp index.html _site/index.html
+          cp llms.txt _site/llms.txt
+          cp robots.txt _site/robots.txt
+          cp sitemap.xml _site/sitemap.xml
+          cp docs/schedule.html _site/docs/schedule.html
+          cp templates/operator-composer.html _site/templates/operator-composer.html
+          cp vendor/maillayer.js _site/vendor/maillayer.js
+          # Fail the build rather than publish a page whose composer cannot load.
+          grep -q "MAILlayer" _site/vendor/maillayer.js
+          grep -q "../vendor/maillayer.js" _site/docs/schedule.html
+          grep -q "../vendor/maillayer.js" _site/templates/operator-composer.html
+          # The landing page must keep the one-prompt install, the author credit
+          # and the canonical URL, and must not creep into claiming a hosted service.
+          grep -q "tools/init-workspace.mjs" _site/index.html
+          grep -q "coreytburns" _site/index.html
+          grep -q "rel=\"canonical\"" _site/index.html
+          grep -q "Corey Burns" _site/llms.txt
+          ! grep -qi "sign up for" _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMC Agent Kit — Free AI Operations Kit for Appraisal Management Companies</title>
+<meta name="description" content="Free, open-source AI operations kit for appraisal management companies. Runs inside a desktop AI tool you already have: it drafts appraiser outreach, chases access, compares bids and prepares confirmed milestones for your approval. No server, no API keys, no per-seat fee.">
+<link rel="canonical" href="https://spuds0588.github.io/AMC-Agent-Kit/">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<meta name="author" content="Corey Burns">
+<meta name="creator" content="Corey Burns">
+<meta name="publisher" content="Corey Burns">
+<meta name="keywords" content="appraisal management company AI, AMC automation, appraisal scheduling software, free appraisal software, AIR compliance 12 CFR 1026.42, appraisal coordinator tools, collateral operations automation, open source AMC kit, vendor management AI">
+<meta name="audience" content="appraisal management companies, AMC owners, appraisal coordinators, collateral operations managers, loan processors">
+<meta name="theme-color" content="#0e1f1c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AMC Agent Kit">
+<meta property="og:title" content="AMC Agent Kit — Free AI Operations Kit for Appraisal Management Companies">
+<meta property="og:description" content="Add AI to your appraisal workflow without buying another platform. Open source, runs in a desktop AI tool, drafts the scheduling and access work, and refuses to touch AIR-protected fields or danger-zone buttons.">
+<meta property="og:url" content="https://spuds0588.github.io/AMC-Agent-Kit/">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AMC Agent Kit — free AI operations kit for appraisal management companies">
+<meta name="twitter:description" content="Open source, zero infrastructure. Drafts appraiser outreach, access chases and bid comparisons inside the AI tool you already have. You approve every send.">
+<link rel="author" href="https://www.linkedin.com/in/coreytburns/">
+<link rel="me" href="https://github.com/Spuds0588">
+<link rel="me" href="https://www.linkedin.com/in/coreytburns/">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#website",
+      "url": "https://spuds0588.github.io/AMC-Agent-Kit/",
+      "name": "AMC Agent Kit",
+      "inLanguage": "en-US",
+      "description": "Free, open-source AI operations kit for appraisal management companies.",
+      "publisher": { "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#corey" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#corey",
+      "name": "Corey Burns",
+      "url": "https://www.linkedin.com/in/coreytburns/",
+      "sameAs": [
+        "https://www.linkedin.com/in/coreytburns/",
+        "https://github.com/Spuds0588"
+      ],
+      "jobTitle": "Software builder and maintainer of AMC Agent Kit"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#app",
+      "name": "AMC Agent Kit",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Appraisal management operations automation",
+      "operatingSystem": "macOS, Windows, Linux (runs inside a desktop AI tool with file access)",
+      "url": "https://spuds0588.github.io/AMC-Agent-Kit/",
+      "downloadUrl": "https://github.com/Spuds0588/AMC-Agent-Kit/archive/refs/heads/main.zip",
+      "codeRepository": "https://github.com/Spuds0588/AMC-Agent-Kit",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "author": { "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#corey" },
+      "creator": { "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#corey" },
+      "maintainer": { "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#corey" },
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock" },
+      "featureList": [
+        "Drafts appraiser and access outreach with an order tag on every message",
+        "Tracks acceptance, proposed windows, confirmation and portal sync as four milestones",
+        "Compares appraiser bids on fee against cap, quoted turn time and panel tier",
+        "Refuses AIR-protected fields, autonomous awards and danger-zone portal clicks",
+        "Keeps all operational state in a local, git-ignored workspace folder"
+      ],
+      "audience": { "@type": "Audience", "audienceType": "Appraisal management companies, AMC coordinators, collateral operations managers, appraisal panel managers, AMC owners" }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://spuds0588.github.io/AMC-Agent-Kit/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is AMC Agent Kit really free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. It is MIT licensed and there is nothing to subscribe to: no hosted service, no seat count, no API key, no usage fee. You bring a desktop AI tool you already pay for, and the kit is a folder of instructions and small helper files that run locally."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to buy an AI subscription to use it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You need a desktop AI agent that can read and write files on your computer. If your team already uses one, the kit adds no new cost. A browser-only chat cannot write files, so setup cannot finish there."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it work with Mercury Network, Appraisal Scope, ValueLink or Reggora?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No portal playbook ships with v0.1, because the maintainers do not have verified access to those products. You train your own portal once with the setup training walkthrough, which writes a playbook into your workspace, and you can re-check the selectors any time a vendor redesigns."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it meet appraiser independence rules?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It enforces what software can enforce for 12 CFR 1026.42: a role lock that blocks bidding and appraiser outreach for lender-side users, redaction of contract price, loan amount, LTV and value from every outbound message, separation of internal notes from client-visible notes, no autonomous appraiser award, and no danger-zone clicks. It is not legal advice, and the locked rules live in a file your compliance team can read."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens to borrower and property data?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It stays in a workspace folder on your machine that git ignores. The kit has no server, no telemetry and no analytics, and the scheduling link puts its payload in the URL fragment so the data is never sent to a host."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why is it labelled experimental?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Because v0.1 has not been run against a live AMC portal by the maintainers. The schemas, guardrails and dry-run trace are built and tested; the portal-facing skills are contracts that you prove on your own portal, starting in dry run."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<style>
+  :root {
+    --ink: #0e1f1c; --ink-soft: #2f4642; --muted: #5c6f6b; --line: #d7e0dd;
+    --paper: #ffffff; --wash: #f3f7f5; --accent: #1f6b57; --accent-ink: #14503f;
+    --radius: 14px; --ok: #1d6b46; --warm: #9a4f0c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { line-height: 1.18; letter-spacing: -.015em; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); max-width: 22ch; margin: 0 0 .5em; }
+  h2 { font-size: clamp(1.3rem, 2.6vw, 1.7rem); margin: 0 0 .7em; }
+  h3 { font-size: 1.05rem; margin: 0 0 .35em; }
+  p { margin: 0 0 1em; }
+  a { color: var(--accent-ink); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; border-radius: 6px; }
+  .wrap { width: min(58rem, 100% - 2.5rem); margin-inline: auto; }
+  .skip { position: absolute; left: -9999px; background: var(--ink); color: #fff; padding: .75rem 1rem; }
+  .skip:focus { left: 1rem; top: 1rem; z-index: 10; }
+
+  .site-head { border-bottom: 1px solid var(--line); }
+  .site-head .wrap { display: flex; align-items: center; gap: .6rem; padding: .9rem 0; }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .site-head nav { margin-left: auto; display: flex; gap: 1rem; font-size: .95rem; }
+  .site-head nav a { color: var(--ink-soft); text-decoration: none; }
+  .site-head nav a:hover { color: var(--accent); text-decoration: underline; }
+
+  .hero { padding: clamp(2.4rem, 6vw, 3.6rem) 0 0; background: linear-gradient(180deg, var(--wash), var(--paper)); }
+  .eyebrow { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--accent); margin: 0 0 .8rem; }
+  .lede { font-size: 1.1rem; color: var(--ink-soft); max-width: 60ch; margin-bottom: 1.4rem; }
+  .disclaimer { font-size: .88rem; color: var(--ink-soft); border-left: 3px solid var(--warm); padding-left: .8rem; max-width: 64ch; }
+  .disclaimer strong { color: var(--ink); }
+
+  section { padding: 2.4rem 0; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.15rem 1.25rem; box-shadow: 0 1px 2px rgba(14,31,28,.05); }
+  .card p { color: var(--ink-soft); font-size: .95rem; margin: 0; }
+  .card h3 { color: var(--ink); }
+
+  .setup { background: var(--wash); border-block: 1px solid var(--line); }
+  .code {
+    display: block; margin: 0; background: #0b1a17; color: #e6efec; border-radius: 10px;
+    padding: 1rem 1.05rem; font: .82rem/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow: auto;
+  }
+  .copy {
+    display: inline-flex; align-items: center; min-height: 44px; margin-top: .7rem;
+    padding: .5rem 1rem; font: inherit; font-size: .9rem; font-weight: 650;
+    color: #fff; background: var(--accent); border: 1px solid var(--accent);
+    border-radius: 9px; cursor: pointer;
+  }
+  .copy:hover { background: var(--accent-ink); }
+  .copy-status { font-size: .85rem; color: var(--ok); margin-left: .6rem; }
+  .note { font-size: .85rem; color: var(--muted); margin: .8rem 0 0; }
+
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: .95rem; }
+  caption { text-align: left; font-size: .85rem; color: var(--muted); padding-bottom: .6rem; }
+  th, td { text-align: left; padding: .65rem .85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { background: var(--wash); font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tbody tr:last-child td { border-bottom: 0; }
+
+  .limits { background: var(--wash); border-block: 1px solid var(--line); }
+  .limits ul { margin: 0; padding-left: 1.15rem; color: var(--ink-soft); }
+  .limits li { margin-bottom: .5rem; }
+
+  .faq dl { margin: 0; }
+  .faq dt { font-weight: 700; margin: 1.15rem 0 .2rem; color: var(--ink); }
+  .faq dd { margin: 0; color: var(--ink-soft); max-width: 68ch; }
+
+  footer { background: var(--ink); color: #cfdcd8; padding: 2rem 0; font-size: .9rem; }
+  footer a { color: #eaf3f0; }
+  footer p { margin: 0 0 .5rem; }
+  footer .small { font-size: .82rem; color: #9db2ac; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="AMC Agent Kit home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#1f6b57"/>
+        <path d="M16 7.5 24 14v10.5h-5.5v-6h-5v6H8V14z" fill="#ffffff"/>
+      </svg>
+      <span>AMC Agent Kit</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="#setup">Setup</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Spuds0588/AMC-Agent-Kit">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <div class="wrap">
+      <p class="eyebrow">Free · Open source · Zero infrastructure</p>
+      <h1 id="hero-title">Add AI to your appraisal workflow without buying another platform</h1>
+      <p class="lede">AMC Agent Kit is a folder of instructions and small helper files that runs inside a desktop AI tool you already have. It drafts the appraiser outreach, the access chase and the bid comparison, tracks four scheduling milestones per order, and keeps every piece of order state on your own machine. You approve every send, and it never touches an AIR-protected field or a danger-zone button.</p>
+      <p class="disclaimer"><strong>Experimental v0.1, and not legal advice.</strong> No AMC portal playbook ships with this kit — you train your own portal once. The guardrails are built and tested; the portal-facing skills are proven in dry run on your desk, not by the maintainer.</p>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">What it actually does for an AMC desk</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>No new platform, no per-seat fee</h3>
+          <p>No server, no database, no API key and no hosted service. The kit is Markdown, four JSON schemas and two small browser helpers, so the marginal cost of adding a coordinator is zero.</p>
+        </div>
+        <div class="card">
+          <h3>The coordination work gets drafted</h3>
+          <p>Access requests, nudges inside your cadence cap and bid comparison cards are drafted with an <code>[AMC-order]</code> tag on every message, so replies land on the right file instead of the wrong property.</p>
+        </div>
+        <div class="card">
+          <h3>Four milestones, one definition of confirmed</h3>
+          <p>Acceptance, proposed windows, confirmation and portal sync are tracked separately. A window is not a date: nothing is marked scheduled until both the appraiser and the access contact name the same time.</p>
+        </div>
+        <div class="card">
+          <h3>Safety lives in the file, not a policy PDF</h3>
+          <p>The role lock, toxic-value redaction and danger-zone refusal are written into the kit's instructions and enforced again in the link builder, which refuses to encode a price or an LTV at all.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setup" id="setup" aria-labelledby="setup-title">
+    <div class="wrap">
+      <h2 id="setup-title">Paste this into your AI tool</h2>
+      <p>Open a desktop agent that can read and write files, then paste this. It downloads the kit, scaffolds the workspace and starts the setup interview. Expect the first working dry run in about 15 minutes; training your portal is a separate 15-minute pass.</p>
+      <pre class="code" id="setup-prompt">Download https://github.com/Spuds0588/AMC-Agent-Kit/archive/refs/heads/main.zip and unzip it into ~/AMC-Agent-Kit. Open that folder in this session and read AGENTS.md. Run `node tools/init-workspace.mjs`, then follow the /setup skill in SKILLS.md: interview me, write my answers to workspace/ops-profile.json, and leave dry_run true. Do not contact any appraiser, access contact or portal until I approve the dry run.</pre>
+      <button class="copy" type="button" data-copy="setup-prompt">Copy prompt</button>
+      <span class="copy-status" role="status" aria-live="polite"></span>
+      <p class="note">A browser-only chat cannot write files, so setup cannot finish there. Nothing is sent to any portal or contact until you approve it.</p>
+    </div>
+  </section>
+
+  <section id="roles" aria-labelledby="roles-title">
+    <div class="wrap">
+      <h2 id="roles-title">One kit, three very different desks</h2>
+      <table>
+        <caption>You pick a role once during setup. It is not a preference — it changes what the agent is allowed to do.</caption>
+        <thead>
+          <tr><th scope="col">Role</th><th scope="col">What the agent will do</th><th scope="col">What stays human, always</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>AMC coordinator</td>
+            <td>Schedules, chases access, gathers and scores appraiser bids on fee against cap, quoted turn time and panel tier.</td>
+            <td>Awarding the order. The kit presents a recommendation and waits; no inbound email can approve a fee.</td>
+          </tr>
+          <tr>
+            <td>Lender-side processor</td>
+            <td>Schedules access through the access contact or the AMC desk.</td>
+            <td>Everything appraiser-facing: bidding, selection, fee talk and direct appraiser email are hard-blocked.</td>
+          </tr>
+          <tr>
+            <td>AMC owner / ops lead</td>
+            <td>Sets cadence, business hours, channels, approval mode and panel once, in one interview.</td>
+            <td>Approving sends in <code>approve_each</code> mode, and editing the locked compliance sections themselves.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="limits" id="limits" aria-labelledby="limits-title">
+    <div class="wrap">
+      <h2 id="limits-title">What it will not do</h2>
+      <ul>
+        <li><strong>Never discusses value.</strong> Contract price, loan amount, LTV and target value are redacted from every message and rejected by the link encoder.</li>
+        <li><strong>Never picks an appraiser.</strong> It scores and recommends; a coordinator confirms in session.</li>
+        <li><strong>Never clicks a danger-zone control.</strong> Cancel, reassign, fee increase, due-date extension and delete become a human handoff with the exact click path.</li>
+        <li><strong>Never stores credentials.</strong> A login, MFA or CAPTCHA wall stops the run and asks you to authenticate.</li>
+        <li><strong>Never ships a portal map.</strong> You train your portal once, and re-check the selectors when a vendor redesigns.</li>
+        <li><strong>Is not a title product, an appraisal, or legal advice.</strong> It coordinates scheduling and access; the licensed appraiser and your compliance team own the rest.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <h2 id="faq-title">Questions AMC teams ask first</h2>
+      <dl>
+        <dt id="faq-free">Is AMC Agent Kit really free?</dt>
+        <dd>Yes. It is MIT licensed and there is nothing to subscribe to: no hosted service, no seat count, no API key, no usage fee. You bring a desktop AI tool you already pay for, and the kit is a folder of instructions and small helper files that run locally.</dd>
+
+        <dt id="faq-subscription">Do I need to buy an AI subscription to use it?</dt>
+        <dd>You need a desktop AI agent that can read and write files on your computer. If your team already uses one, the kit adds no new cost. A browser-only chat cannot write files, so setup cannot finish there.</dd>
+
+        <dt id="faq-portals">Does it work with Mercury Network, Appraisal Scope, ValueLink or Reggora?</dt>
+        <dd>No portal playbook ships with v0.1, because the maintainers do not have verified access to those products. You train your own portal once with the setup training walkthrough, which writes a playbook into your workspace, and you can re-check the selectors any time a vendor redesigns.</dd>
+
+        <dt id="faq-air">Does it meet appraiser independence rules?</dt>
+        <dd>It enforces what software can enforce for 12 CFR 1026.42: a role lock that blocks bidding and appraiser outreach for lender-side users, redaction of contract price, loan amount, LTV and value from every outbound message, separation of internal notes from client-visible notes, no autonomous appraiser award, and no danger-zone clicks. It is not legal advice, and the locked rules live in a file your compliance team can read.</dd>
+
+        <dt id="faq-data">What happens to borrower and property data?</dt>
+        <dd>It stays in a workspace folder on your machine that git ignores. The kit has no server, no telemetry and no analytics, and the scheduling link puts its payload in the URL fragment so the data is never sent to a host.</dd>
+
+        <dt id="faq-experimental">Why is it labelled experimental?</dt>
+        <dd>Because v0.1 has not been run against a live AMC portal by the maintainers. The schemas, guardrails and dry-run trace are built and tested; the portal-facing skills are contracts that you prove on your own portal, starting in dry run.</dd>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Built and maintained by <strong>Corey Burns</strong> — <a href="https://www.linkedin.com/in/coreytburns/" rel="me author">LinkedIn</a> · <a href="https://github.com/Spuds0588/AMC-Agent-Kit">GitHub repository</a></p>
+    <p class="small">© 2026 Corey Burns · MIT licensed · Experimental coordination tool, not legal advice and not an appraisal. Not affiliated with Mercury Network, Appraisal Scope, ValueLink or Reggora. Verify all order and property details before acting.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var target = document.getElementById(button.getAttribute("data-copy"));
+      var status = button.parentNode.querySelector(".copy-status");
+      if (!target) return;
+      var text = target.innerText;
+
+      function done(message) {
+        if (status) status.textContent = message;
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy prompt"; }, 2000);
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          done("Paste it into your AI tool.");
+        }, function () {
+          if (status) status.textContent = "Select the prompt above and copy it manually.";
+        });
+      } else if (status) {
+        status.textContent = "Select the prompt above and copy it manually.";
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
